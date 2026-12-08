@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manipulation des Génomes — Master 1 | Flashcards A–F</title>
+  <!-- Police Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Utilitaires 3D pour le retournement des flashcards sans coupure de contenu */
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+    .flip-card-inner {
+      display: grid;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-face {
+      grid-area: 1 / 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-back {
+      transform: rotateY(180deg);
+    }
+    /* Mise en forme du code biologique dans les réponses */
+    .bio-answer code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875em;
+      padding: 0.12rem 0.4rem;
+      border-radius: 0.375rem;
+      background-color: rgba(99, 102, 241, 0.1);
+      color: #4338ca;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .dark .bio-answer code {
+      background-color: rgba(129, 140, 248, 0.18);
+      color: #c7d2fe;
+    }
+    .bio-answer strong {
+      font-weight: 700;
+    }
+    /* Animation douce des toasts */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-toast {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200 selection:bg-indigo-200 dark:selection:bg-indigo-800">
+
+  <!-- Conteneur principal de l'application -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Conteneur de Modales -->
+  <div id="modal-root"></div>
+
+  <!-- Conteneur de Toasts (Feedback temps réel) -->
+  <div id="toast-root" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-lg pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. DONNÉES PÉDAGOGIQUES COMPLÈTES (10 DOSSIERS — 60 FLASHCARDS)
+     * =========================================================================
+     */
+    const FOLDERS = [
+      {
+        id: 'ch1',
+        num: 'Ch.1',
+        title: 'Structure des gènes (Pro & Eucaryotes)',
+        shortDesc: 'Promoteurs -35/-10, Shine-Dalgarno, Kozak, maturation ARNm et polyadénylation.',
+        accent: 'indigo'
+      },
+      {
+        id: 'ch2',
+        num: 'Ch.2',
+        title: "Introduction d'ADN & Clonage",
+        shortDesc: 'Transformation/transfection, pBluescript SK+, enzymes, PCR, Gateway et Gibson.',
+        accent: 'sky'
+      },
+      {
+        id: 'ch3',
+        num: 'Ch.3',
+        title: "Banques d'ADNc & Criblage",
+        shortDesc: 'Banques ARNm, criblage in vitro (T7/caspase), cellules COS, pcDNA3, X-AP et Panning.',
+        accent: 'cyan'
+      },
+      {
+        id: 'ch4',
+        num: 'Ch.4',
+        title: 'Production de protéines chez E. coli',
+        shortDesc: 'Système pET/BL21, corps d’inclusion, ARNm, tags d’affinité, protéases et validation in vivo.',
+        accent: 'teal'
+      },
+      {
+        id: 'ch5',
+        num: 'Ch.5',
+        title: 'Systèmes eucaryotes (Levures, Baculovirus, Vaccinia/MVA)',
+        shortDesc: 'S. cerevisiae, P. pastoris, Double Hybride, Bacmide/Sf9, Vaccinia TK⁻ et MVA ΔE3L.',
+        accent: 'emerald'
+      },
+      {
+        id: 'ch6',
+        num: 'Ch.6',
+        title: 'Lignées stables & OGM',
+        shortDesc: 'Marqueurs eucaryotes, EBV/EBNA1, NHR, transposons SB/PB, IRES vs T2A/P2A, CHO/MTX, S2.',
+        accent: 'violet'
+      },
+      {
+        id: 'ch7',
+        num: 'Ch.7',
+        title: 'Vecteurs viraux (Rétrovirus, Lentivirus, AAV)',
+        shortDesc: 'Rétrovirus/PCL, SIN ΔU3, Lentivirus 3e gén (cPPT, REV, VSV-G), Insulators et rAAV.',
+        accent: 'purple'
+      },
+      {
+        id: 'ch8',
+        num: 'Ch.8',
+        title: 'Knock-Down (siRNA, shRNA, shmiR, Tet-On/Off)',
+        shortDesc: 'DICER/RISC, règles CASI, Pol III (U6/H1), Pol II (shmiR/Drosha) et systèmes Tet-On/Off.',
+        accent: 'fuchsia'
+      },
+      {
+        id: 'ch9',
+        num: 'Ch.9',
+        title: 'Knock-Out, Knock-In & CRISPR-Cas9',
+        shortDesc: 'DSB/NHEJ/NMD, HR/KI, PAM & Seed, T7E1, VLP/RNP, dCas9 et Base Editing (APOBEC1/UGI).',
+        accent: 'rose'
+      },
+      {
+        id: 'exam',
+        num: 'Examen',
+        title: 'Entraînement Examen Type (Q1 à Q5)',
+        shortDesc: 'Résolution complète pas-à-pas des 5 questions types : COS/X-AP, MVA, ARNi, shmiR, Base Editing.',
+        accent: 'amber'
+      }
+    ];
+
+    const FLASHCARDS = [
+      // ==================== DOSSIER 1 : Ch.1 (4 cartes) ====================
+      {
+        id: 1,
+        folderId: 'ch1',
+        front: "Structure d'un gène procaryote et initiation de la traduction",
+        hint: "Boîtes du promoteur bactérien, complémentarité avec l'ARNr 16S et distance avant l'AUG.",
+        back: "Un gène procaryote comprend : les boîtes consensus <strong>-35</strong> et <strong>-10</strong> (promoteur reconnu par l'ARN polymérase), le site <strong>+1</strong>, la séquence <strong>Shine-Dalgarno (SD = RBS, <code>5'-AGGAGG-3'</code>)</strong>, le codon <strong>ATG/AUG</strong>, l'ORF jusqu'au codon STOP et un <strong>terminateur</strong>. En traduction, l'ARNr <strong>16S</strong> (<code>3'-UCCUCC-5'</code>) de la petite sous-unité ribosomique s'apparie à la séquence SD (située à <strong>≤ 10 nt</strong> de l'AUG).",
+        mnemo: "« -35/-10 pour Poser la pol, SD = Spot de Démarrage qui aimante le 16S juste avant l'ATG. »"
+      },
+      {
+        id: 2,
+        folderId: 'ch1',
+        front: "Structure d'un gène eucaryote (Pol II), maturation de l'ARNm et séquence Kozak",
+        hint: "Les 3 étapes de maturation pré-ARNm → ARNm mature et la séquence autour de l'AUG.",
+        back: "Un gène eucaryote comprend : <strong>Enhancer</strong>, <strong>Promoteur</strong> (ARN Pol II), site <strong>+1</strong>, alternance <strong>exons/introns</strong> et <strong>site de polyadénylation</strong>. Maturation en 3 étapes : ajout d'une <strong>coiffe en 5'</strong> (protection + traduction), <strong>épissage</strong> (retrait des introns, jonction des exons) et <strong>clivage/polyadénylation en 3'</strong>. La séquence consensus de <strong>Kozak</strong> (<code>gccaccAUG</code>) optimise la reconnaissance de l'AUG. Le <strong>cDNA</strong> est un ADN double brin artificiel correspondant uniquement à la somme des exons.",
+        mnemo: "« CEP pour maturer l'ARNm : Coiffe 5', Épissage, PolyA 3'. »"
+      },
+      {
+        id: 3,
+        folderId: 'ch1',
+        front: "Mécanisme moléculaire du clivage et de la polyadénylation en 3' chez les mammifères",
+        hint: "Associe les 3 motifs (AAUAAA, CA, (UG)n) aux facteurs CPSF, CStF, CFI/CFII et PAP.",
+        back: "Trois motifs consensus sur le pré-ARNm coordonnent le mécanisme : 1) <code>AAUAAA</code> recrute <strong>CPSF</strong> ; 2) la région riche en <code>(UG)<sub>n</sub></code> en aval recrute <strong>CStF</strong> ; 3) cette plateforme recrute la <strong>PAP</strong> (Poly(A) Polymérase) et <strong>CFI / CFII</strong> qui clivent l'ARN entre le C et le A du site central <code>CA</code>. Ensuite, la <strong>PAP</strong> ajoute la queue polyA en 3'.",
+        mnemo: "« AAUAAA-CPSF (P comme PolyA) et (UG)<sub>n</sub>-CStF (St comme Stop en aval) prennent en sandwich le CA coupé par CFI/CFII, puis PAP ajoute les A. »"
+      },
+      {
+        id: 4,
+        folderId: 'ch1',
+        front: "Règles de conception d'un gène artificiel (cDNA) : Procaryote vs Eucaryote",
+        hint: "Éléments indispensables en 5' et 3' d'un cDNA selon qu'il est exprimé dans E. coli ou une cellule humaine.",
+        back: "<strong>Procaryotes</strong> : promoteur bactérien, séquence <strong>SD</strong> à distance précise (≤ 10 nt) de l'ATG — il faut donc <strong>supprimer les 5'UTR et 3'UTR</strong> du cDNA — et terminateur bactérien.<br><br><strong>Eucaryotes</strong> : promoteur Pol II (souvent + enhancer, sauf lentivirus SIN), séquence <strong>Kozak</strong> (<code>gccaccATG</code>) autour de l'ATG, signal de <strong>polyA</strong> en 3' (et éventuellement un intron pour booster l'expression).",
+        mnemo: "« Bactérie = SD collée à l'ATG (zéro UTR) ; Eucaryote = Kozak + PolyA (et Pol II). »"
+      },
+
+      // ==================== DOSSIER 2 : Ch.2 (7 cartes) ====================
+      {
+        id: 5,
+        folderId: 'ch2',
+        front: "Vocabulaire et méthodes d'introduction d'ADN dans une cellule hôte",
+        hint: "Les 3 verbes clés (bactérie / eucaryote / virus) et les 5 méthodes physiques ou chimiques.",
+        back: "On <strong>transforme</strong> les bactéries (et levures), on <strong>transfecte</strong> les cellules eucaryotes (voie non virale) et on <strong>transduit</strong> via virus (cellules difficiles à transfecter / tumeurs). Les cellules doivent être compétentes (membranes fluides en croissance).<br><br>Méthodes : 1) <strong>CaCl<sub>2</sub> + choc thermique (42°C)</strong> (0 ou 1 plasmide/bactérie) ; 2) <strong>Électroporation</strong> (choc électrique court et intense, cellules en suspension ou trypsinées) ; 3) <strong>Liposomes cationiques</strong> (micelles + complexant l'ADN - et fusion membranaire) ; 4) <strong>Polymères (PEI, DEAE-dextran)</strong> (alourdissent l'ADN qui tombe sur les cellules) ; 5) <strong>Microinjection</strong> (directement dans le pronucleus mâle de la cellule-œuf avant fusion des gamètes).",
+        mnemo: "« TransForme bactérie, TransFecte eucaryote, TransDuis par Delivery viral. »"
+      },
+      {
+        id: 6,
+        folderId: 'ch2',
+        front: "Structure du plasmide pBluescript SK+ et criblage bleu/blanc",
+        hint: "Origine de réplication, sélection, T7/T3, MCS et α-complémentation sur X-Gal.",
+        back: "<strong>pBluescript SK+ (3,0 kb)</strong> possède : <code>pUC ori</code> (haut nombre de copies), <code>AmpR</code> (gène complet avec prom + term), <code>f1(+) ori</code> (obsolète), promoteur <code>P lac</code> + <code>lacZ'</code> (peptide α de la β-galactosidase) interrompu par un <strong>MCS</strong> (SacI–KpnI) flanqué des promoteurs phagiques <strong>T7 / T3</strong> (transcription <em>in vitro</em> dans les 2 sens) et d'amorces universelles.<br><br><strong>Criblage X-Gal</strong> : <em>E. coli</em> mutée (ω seul) = blanc ; + pBSK vide (α + ω → clive X-Gal incolore en produit bleu) = <strong>bleu</strong> ; + pBSK avec cDNA inséré (rupture de α) = <strong>blanc</strong>.",
+        mnemo: "« Blanc = Bon (insert présent), Bleu = Boîte vide. »"
+      },
+      {
+        id: 7,
+        folderId: 'ch2',
+        front: "Enzymes de restriction et conversion d'extrémités sortantes en extrémités franches",
+        hint: "Types de coupures et enzymes utilisées pour remplir (5' sortant) vs grignoter (3' sortant).",
+        back: "Les enzymes de restriction coupent des palindromes en extrémités <strong>franches</strong> (<code>CCC|GGG</code>), <strong>5' sortantes</strong> (EcoRI <code>G|AATTC</code>, HindIII <code>A|AGCTT</code>) ou <strong>3' sortantes</strong> (<code>CTGCA|G</code>).<br><br>Pour rendre franches des extrémités : 1) <strong>5' sortantes</strong> → remplissage (polymérase 5'→3' + dNTP) par l'<strong>ADN pol d'<em>E. coli</em> (Klenow)</strong> ou la <strong>T4 DNA pol</strong> ; 2) <strong>3' sortantes</strong> → grignotage (exonucléase 3'→5') par la <strong>T4 DNA pol</strong> en milieu <strong>pauvre en dNTP</strong>.",
+        mnemo: "« 5' sortant = on remplit (Klenow/T4) ; 3' sortant = on ronge (T4 sans dNTP). »"
+      },
+      {
+        id: 8,
+        folderId: 'ch2',
+        front: "Modification d'extrémités par PCR et choix de la Taq polymérase",
+        hint: "De quel côté rallonge-t-on les amorces, pourquoi ajouter des bases NNNNNN, et quand prendre une Taq fidèle ?",
+        back: "Les amorces (~20 nt, tête-bêche) sont intégrées au produit PCR. Toute séquence ajoutée (site de restriction, TAG, Kozak, attB) se place <strong>toujours du côté 5'</strong> de l'amorce (le 3' doit rester hybridé). <strong>Point technique</strong> : ajouter 4 à 6 bases <code>NNNNNN</code> en 5' du site de restriction car les enzymes coupent mal en bout de fragment.<br><br><strong>Polymérase</strong> : <strong>Taq de base</strong> (taux d'erreurs élevé) suffisante pour un <strong>criblage</strong> (taille : vide vs recombinant) ; <strong>Taq fidèle</strong> obligatoire pour cloner un <strong>cDNA d'expression</strong> (éviter les mutations).",
+        mnemo: "« On ajoute en 5' + capuchon NNNNNN ; Taq fidèle = Protéine belle, Taq basique = Criblage rapide. »"
+      },
+      {
+        id: 9,
+        folderId: 'ch2',
+        front: "Principe de la technique Gateway (Bactériophage λ, CcdB, INT/IHF)",
+        hint: "Cycles du phage λ, blocs attP/attB, enzymes de recombinaison et rôle de la toxine CcdB.",
+        back: "Inspirée du <strong>phage λ</strong> : cycle lytique (favorable) vs lysogénique (intégration par <strong>INT</strong> + répression par <strong>C1</strong> ; excision par <strong>INT + XIS + IHF</strong> quand C1 est dégradée). L'intégration recombine <code>attP</code> (blocs P-O-P') et <code>attB</code> (blocs B-O-B') grâce à <strong>INT (λ) + IHF (<em>E. coli</em>)</strong> pour donner <code>attL</code> et <code>attR</code>.<br><br><strong>Protocole Gateway</strong> : on flanque le cDNA par <code>attB1/attB2</code> (via PCR) et on recombine avec un <strong>Donor vector</strong> portant le gène toxique <strong>CcdB</strong> (bactéries non recombinées meurent ; souches résistantes expriment <strong>CcdA</strong>) encadré par <code>attP1/attP2</code>.",
+        mnemo: "« INT + IHF échangent B contre P : le cDNA entre, la toxine CcdB sort → seules les bonnes colonies survivent ! »"
+      },
+      {
+        id: 10,
+        folderId: 'ch2',
+        front: "Principe de l'assemblage Gibson (3 enzymes à 50°C) et précaution majeure",
+        hint: "Quelles sont les 3 enzymes du kit à 50°C, comment ouvre-t-on le vecteur sans enzyme de restriction, et que faire à la fin ?",
+        back: "Un kit unique à <strong>50°C</strong> combine <strong>3 enzymes</strong> : 1) <strong>Exonucléase 5'→3'</strong> qui grignote les bouts 5' et expose les extrémités 3' complémentaires (séquences homologues a/a' et b/b' ajoutées par PCR) ; 2) <strong>Hybridation (Annealing)</strong> spontanée des extrémités ; 3) <strong>ADN polymérase fidèle 5'→3'</strong> qui comble les brèches ; 4) <strong>Ligase</strong> qui scelle les cassures. Permet d'insérer 1 ou plusieurs fragments avec ou sans site de restriction (ouverture du vecteur par PCR tête-bêche).<br><br><strong>Règle d'or</strong> : si le vecteur entier est amplifié par PCR, <strong>tout le vecteur doit être séquencé</strong> !",
+        mnemo: "« E.A.P.L à 50°C : Exonucléase grignote, Annealing colle, Polymérase comble, Ligase soude. »"
+      },
+      {
+        id: 11,
+        folderId: 'ch2',
+        front: "Étapes obligatoires pour construire un plasmide destiné à une cellule eucaryote",
+        hint: "Pourquoi passe-t-on toujours par E. coli (de la ligation jusqu'à la maxi-préparation) ?",
+        back: "Toute construction plasmidique se fait dans <strong><em>E. coli</em></strong> (d'où la présence systématique d'une <strong>B Ori</strong> et d'une résistance bactérienne <code>AmpR</code>/<code>KanaR</code> sur tout plasmide eucaryote).<br><br>Étapes : 1) Clivage du vecteur ; 2) Ligation avec le cDNA (T4 ligase ou Gibson) ; 3) Électroporation/transformation d'<em>E. coli</em> → colonies ; 4) <strong>Minipréparation</strong> + vérification (PCR puis séquençage) ; 5) Culture et <strong>Maxipréparation</strong> ; 6) Transfection du plasmide purifié dans les cellules eucaryotes. <strong>Impossible de passer directement de l'étape 2 à 6 !</strong>",
+        mnemo: "« Couper → Lier → Transformer → Mini-vérifier → Maxi-produire → Transfecter. »"
+      },
+
+      // ==================== DOSSIER 3 : Ch.3 (6 cartes) ====================
+      {
+        id: 12,
+        folderId: 'ch3',
+        front: "Conception d'une banque d'ADNc : principe et étapes",
+        hint: "De quels ARN part-on, quel problème posent les abondances, et comment sépare-t-on les clones ?",
+        back: "Une banque d'ADNc représente la somme des <strong>ARNm matures</strong> exprimés dans une cellule donnée (certains représentent &gt;50% des ARNm, d'autres sont rares à 1/1000).<br><br>Étapes : 1) Extraction des ARN totaux et purification des ARNm matures (polyA) ; 2) Rétrotranscription en ADNc double brin ; 3) Vectorisation dans un plasmide (ou phage) ; 4) Transformation dans <em>E. coli</em> pour séparer chaque ADNc dans une colonie distincte ; 5) Criblage (screening) pour isoler la colonie d'intérêt.",
+        mnemo: "« ARNm matures → ADNc db → Vecteur → E. coli (1 colonie = 1 clone) → Criblage. »"
+      },
+      {
+        id: 13,
+        folderId: 'ch3',
+        front: "Criblage in vitro par activité biologique (exemple du substrat de caspase)",
+        hint: "Promoteur T7, marquage radioactif, SDS-PAGE et subdivision itérative des pools.",
+        back: "Le cDNA est cloné entre un <strong>promoteur T7</strong> et un <strong>terminateur T7</strong>. On prélève des pools de colonies bactériennes, extrait les plasmides, puis on fait une transcription <em>in vitro</em> (<strong>T7 RNApol + 4 rNTP</strong> + coiffe + polyA) et une traduction <em>in vitro</em> avec <strong>marquage radioactif</strong>. Chaque pool protéique est incubé avec tampon (témoin) ou <strong>caspase</strong>, puis analysé sur <strong>gel SDS-PAGE + autoradiographie</strong>. Si une bande est clivée en 2 → pool positif ! On récupère la fraction stockée à -20°C (ex. 50 plasmides), on retransforme <em>E. coli</em> et on répète le criblage en divisant jusqu'à isoler l'unique plasmide responsable.",
+        mnemo: "« T7 → Protéine radioactive → + Caspase → 2 bandes sur SDS-PAGE → On re-divise le pool stocké ! »"
+      },
+      {
+        id: 14,
+        folderId: 'ch3',
+        front: "Pourquoi utiliser des cellules eucaryotes (et non E. coli) pour le criblage d'expression in vivo ?",
+        hint: "Pense à la longueur inconnue du 5'UTR et à la séquence Shine-Dalgarno.",
+        back: "Un ADNc issu d'une banque possède son <strong>5'UTR</strong> de taille inconnue devant l'ATG et son 3'UTR derrière. Chez <em>E. coli</em>, le ribosome se fixe sur la séquence SD et exige que l'AUG soit à <strong>≤ 10 nt</strong> : un 5'UTR aléatoire empêche donc la traduction bactérienne. En criblage d'expression <em>in vivo</em>, il faut impérativement utiliser des <strong>cellules eucaryotes</strong> (ex. HEK ou COS) capables de scanner depuis la coiffe 5' jusqu'à l'AUG ; <em>E. coli</em> sert uniquement à fabriquer et amplifier les plasmides.",
+        mnemo: "« 5'UTR inconnu = SD perdue chez E. coli → Criblage in vivo = Eucaryote obligatoire. »"
+      },
+      {
+        id: 15,
+        folderId: 'ch3',
+        front: "Cellules COS, système SV40 (Large T) et structure du vecteur pcDNA3 / pCI-neo",
+        hint: "D'où viennent les cellules COS, quel est le rôle de la protéine Large T, et quels éléments porte pcDNA3 ?",
+        back: "Les cellules <strong>COS</strong> (dérivées de la lignée CV1 immortalisée) portent dans leur génome la partie précoce du virus <strong>SV40</strong> (dont l'origine SV40 propre est mutée/silencieuse) qui produit constitutivement l'antigène <strong>Large T</strong> (et small t). Lorsqu'on transfecte un plasmide portant une <strong>ori SV40</strong> (ex. <strong>pcDNA3</strong> ou <strong>pCI-neo</strong>), Large T active une réplication massive du plasmide (~1000 copies/cellule) → expression énorme.<br><br>Structure de <strong>pcDNA3 (5,4 kb)</strong> : <code>P CMV</code> (promoteur fort eucaryote), MCS flanqué de <code>T7</code> et <code>Sp6</code>, signal <code>BGH pA</code>, <code>SV40 ori/prom</code> + <code>NeoR</code>, <code>ColE1</code> (ori bactérienne) et <code>AmpR</code>.",
+        mnemo: "« COS = CV1 + Large T → booste tout plasmide à SV40 Ori (pcDNA3) à 1000 copies ! »"
+      },
+      {
+        id: 16,
+        folderId: 'ch3',
+        front: "Criblage fonctionnel en cellules COS : exemple du récepteur à la leptine (X-AP)",
+        hint: "Pools / super-pools, partage en 2 fractions, DEAE-dextran, liaison L-AP et révélation enzymatique.",
+        back: "1) Banque d'ADNc dans un vecteur eucaryote avec <strong>SV40 ori</strong> (ex. pcDNA3) amplifiée dans <em>E. coli</em>.<br>2) Préparation de <strong>pools</strong> (~150 plasmides) regroupés en <strong>super-pools</strong> (ex. 8 pools) ; chaque pool est <strong>divisé en 2 fractions</strong> (une stockée, une testée).<br>3) Transfection des cellules <strong>COS</strong> (DEAE-dextran) et attente <strong>48–72 h</strong> (amplification + expression).<br>4) Incubation avec le ligand fusionné à la phosphatase alcaline (<strong>L-AP</strong>), lavage, ajout du substrat <strong>X → Y</strong> (coloration).<br>5) Récupération du pool stocké positif, re-transformation dans <em>E. coli</em>, puis subdivision jusqu'à l'approche colonie par colonie.",
+        mnemo: "« Pools en 2 parts (Stock + Test) → COS 48h → Ligand-AP + substrat → Subdivision jusqu'au clone unique. »"
+      },
+      {
+        id: 17,
+        folderId: 'ch3',
+        front: "Criblage par « Panning » (anticorps) et criblage in silico (bases de données)",
+        hint: "Boîte coatée d'anticorps, lyse, cycles d'enrichissement ; et les 4 types de bases de données.",
+        back: "<strong>Panning (protéine membranaire reconnue par un anticorps)</strong> : on transfecte toute la banque dans des cellules <strong>COS</strong> (48–72 h), puis on les dépose dans une boîte <strong>coatée d'anticorps</strong>. Après lavage, les cellules exprimant la protéine restent accrochées : on les <strong>lyse</strong> pour récupérer leurs plasmides, qu'on réamplifie dans <em>E. coli</em> avant un nouveau tour de COS. Il faut <strong>~10 cycles</strong> pour purifier le plasmide unique.<br><br><strong>In silico</strong> : banques d'ADNc complets (<strong>NCBI</strong>), séquences partielles <strong>EST</strong> (<em>Expressed Sequence Tag</em>), ADN génomique (alignement ADNc/ADNg) et séquences protéiques (<strong>Swiss-Prot</strong> / spectrométrie de masse).",
+        mnemo: "« Panning = Orpaillage sur boîte d'anticorps (~10 tours COS → Lyse → E. coli). »"
+      },
+
+      // ==================== DOSSIER 4 : Ch.4 (8 cartes) ====================
+      {
+        id: 18,
+        folderId: 'ch4',
+        front: "Tableau comparatif des systèmes de production de protéines recombinantes",
+        hint: "Compare Bactéries, Levures, Cellules d'insectes et Cellules de mammifères (coût, délai, quantité, qualité, glycosylation, risques).",
+        back: "• <strong>Bactéries</strong> : coût bas, délai court, quantité élevée, qualité basse, <strong>aucune glycosylation</strong>, risque <strong>endotoxines</strong>.<br>• <strong>Levures</strong> : coût moyen, délai moyen, quantité élevée, qualité moyenne, <strong>glycosylation incorrecte</strong> (hypermannosylation), faible risque.<br>• <strong>Insectes (Baculovirus)</strong> : coût élevé, délai long, quantité élevée, qualité élevée, <strong>différences mineures de glycosylation</strong>, faible risque.<br>• <strong>Mammifères</strong> : coût élevé, délai long, très faible capacité de scale-up, <strong>qualité très élevée</strong>, <strong>glycosylation correcte</strong>, risque virus/prions/ADN oncogène, stockage cher.",
+        mnemo: "« Bactérie = Vite & Pas cher (0 sucre) ; Levure = Mannose ; Insecte = Grand & Bon ; Mammifère = Luxe parfait mais lent. »"
+      },
+      {
+        id: 19,
+        folderId: 'ch4',
+        front: "Système pET / BL21 (promoteur T7/lac, IPTG, NdeI/BamHI) chez E. coli",
+        hint: "Où est codée la T7 RNApol, que bloque LacI, que fait l'IPTG et pourquoi utilise-t-on le site NdeI ?",
+        back: "Promoteurs inductibles chez <em>E. coli</em> : <code>P ara</code> (arabinose), <code>P lac</code> / <code>P trp</code> et <strong><code>P T7/lac</code></strong>. Le couple <strong>vecteur pET + souche BL21</strong> est indissociable : <strong>BL21</strong> porte le gène de la <strong>T7 RNApol</strong> sous contrôle du promoteur lac ; le plasmide <strong>pET</strong> porte <code>Prom T7</code> + opérateur <code>lacO</code> + <code>SD</code> + MCS (<code>NdeI</code>/<code>BamHI</code>) + <code>Term</code>, ainsi que <code>LacIq</code> (répresseur) et <code>AmpR</code>. En <strong>OFF</strong>, <code>LacI</code> bloque <code>lacO</code>. L'ajout d'<strong>IPTG</strong> (analogue non métabolisable du lactose) inactive <code>LacI</code> → transcription de la T7 RNApol → transcription massive du cDNA. Le site <strong>NdeI</strong> (<code>CATATG</code>) contient un <strong>ATG déjà positionné à la bonne distance de la SD</strong> (on clone le cDNA via PCR avec <code>NdeI</code> en 5' et <code>BamHI</code> en 3' en retirant les UTR).",
+        mnemo: "« BL21 fait la Pol T7, pET a le Prom T7, IPTG lève le frein LacI, NdeI (CATATG) cale l'ATG pile face à la SD ! »"
+      },
+      {
+        id: 20,
+        folderId: 'ch4',
+        front: "Problèmes liés à la protéine chez E. coli (toxicité, instabilité, corps d'inclusion)",
+        hint: "Fuite d'expression (pLysS/E) et les 4 causes des corps d'inclusion (cytoplasme réducteur, taille, hydrophobie, couplage).",
+        back: "1) <strong>Pas de modifications post-traductionnelles</strong>.<br>2) <strong>Protéine toxique</strong> : le système T7/lac fuit en OFF → ajouter le plasmide <strong>pLysS</strong> (petite quantité de <strong>T7 lysozyme</strong> qui inhibe la T7 RNApol basale ; attention <strong>pLysE</strong> fragilise les bactéries).<br>3) <strong>Protéine instable</strong> : dégradée par les protéases bactériennes.<br>4) <strong>Protéine insoluble → Corps d'inclusion</strong> (agrégats) dus à 4 causes : pas de <strong>ponts disulfure</strong> dans le cytoplasme réducteur (systèmes <strong>glutathion réductase Gor</strong> et <strong>thiorédoxine B TrxB</strong>), gros domaines eucaryotes inconnus, agrégation des AA hydrophobes en milieu aqueux, et transcription/traduction concomitantes.",
+        mnemo: "« pLysS colmate les fuites ; Corps d'inclusion = Pas de S-S (Gor/TrxB) + Trop gros + Trop vite. »"
+      },
+      {
+        id: 21,
+        folderId: 'ch4',
+        front: "Les 7 solutions pour résoudre la formation de corps d'inclusion chez E. coli",
+        hint: "Température, induction, souches Gor-/TrxB-, périplasme, chaperonnes, fusion et renaturation in vitro.",
+        back: "1) <strong>Baisser la température</strong> (37°C → 30°C) pour ralentir la synthèse ;<br>2) <strong>Réduire l'induction</strong> (possible avec <code>P ara</code>, impossible avec <code>P T7/lac</code>) ;<br>3) <strong>Souches mutées Gor⁻ et/ou TrxB⁻</strong> (permettent les ponts S-S dans le cytoplasme) ;<br>4) <strong>Adresser au périplasme</strong> (milieu oxydant pour ponts S-S) via un peptide signal et le transporteur <strong>SecA</strong> (ex. vecteur <code>pBAD/gIII</code>) ;<br>5) <strong>Surexprimer des protéines chaperonnes</strong> ;<br>6) <strong>Protéine de fusion</strong> avec un partenaire solubilisant (ex. <strong>MBP</strong>) ;<br>7) <strong>Travailler depuis les corps d'inclusion</strong> : lyse → dénaturation par un <strong>agent chaotropique (urée)</strong> → repliement <em>in vitro</em> par dialyse ou sur colonne en diminuant l'urée.",
+        mnemo: "« Froid (30°C), Périplasme (SecA), Gor/TrxB, Chaperonnes, Fusion MBP, ou Urée-Dialyse. »"
+      },
+      {
+        id: 22,
+        folderId: 'ch4',
+        front: "Les 4 problèmes liés à l'ARN lors de l'expression dans E. coli et leurs solutions",
+        hint: "Stabilité (RNase E), terminateur interne, structures secondaires (Mfold) et codons rares.",
+        back: "1) <strong>ARNm instable</strong> → utiliser une souche bactérienne <strong>déficiente en RNase E</strong> ou modifier la zone instable.<br>2) <strong>Terminateur bactérien caché dans le cDNA</strong> → changer de polymérase/terminateur (ex. T7 RNApol ignore certains signaux Rho-dépendants/indépendants).<br>3) <strong>Structures secondaires (boucles)</strong> masquant la SD ou l'AUG → prédire l'enthalpie avec <strong>Mfold (Zuker)</strong> et muter silencieusement des bases pour casser la boucle.<br>4) <strong>Codons rares</strong> (manque d'ARNt bactériens correspondants) → ajouter un <strong>plasmide codant les ARNt rares</strong>, faire de la mutagenèse dirigée, ou synthétiser un cDNA aux <strong>codons optimisés</strong>.",
+        mnemo: "« R.T.S.C : RNase E, Terminateur caché, Structure Mfold, Codons rares. »"
+      },
+      {
+        id: 23,
+        folderId: 'ch4',
+        front: "Protéines de fusion : les 6 partenaires (Tags), leur affinité et leur éluant",
+        hint: "His-Tag, GST, MBP, CBD, CBP et Intein-CBD.",
+        back: "Les partenaires de fusion améliorent purification, détection, solubilité ou étude d'interactions :<br>• <strong>His-Tag (6 His)</strong> : fixe <strong>Nickel / Cuivre</strong> → élution à l'<strong>Imidazole</strong>.<br>• <strong>GST</strong> : fixe le <strong>Glutathion</strong> → élution par <strong>Glutathion</strong> (compétition) ou réduction.<br>• <strong>MBP</strong> : améliore la <strong>solubilité</strong>, fixe le <strong>Maltose</strong> → élution au <strong>Maltose</strong>.<br>• <strong>CBD</strong> (<em>Cellulose-Binding Domain</em>) : fixe cellulose → élution <strong>éthylène glycol</strong>.<br>• <strong>CBP</strong> (<em>Calmodulin-Binding Peptide</em>) : fixe calmoduline → élution <strong>EGTA</strong>.<br>• <strong>Intein-CBD</strong> : fixe la <strong>chitine</strong> → auto-clivage/élution au <strong>DTT</strong>.",
+        mnemo: "« His-Ni-Imidazole | GST-Glutathion | MBP-Maltose (solubilité) | Intein-Chitine-DTT. »"
+      },
+      {
+        id: 24,
+        folderId: 'ch4',
+        front: "Linkers, protéases de restriction, intéine et règles de placement N-term vs C-term",
+        hint: "Linker flexible vs rigide, les 3 protéases (Entérokinase, Facteur Xa, Thrombine) et pièges N-term/C-term.",
+        back: "<strong>Linkers</strong> : flexible = <code>Gly-Gly-Gly-Gly-Gly-Gly</code> ; rigide = <code>Ala-Ala-Ala-Ala-Ala-Ala</code>.<br><br><strong>Protéases de clivage</strong> : • <strong>Entérokinase</strong> coupe après <code>Asp-Asp-Asp-Asp-Lys</code> (DDDDK|) ; • <strong>Facteur Xa</strong> coupe après <code>Ile-(Glu/Asp)-Gly-Arg</code> ; • <strong>Thrombine</strong> coupe entre Arg et Gly dans <code>Leu-Val-Pro-Arg|Gly-Ser</code>. Après clivage d'une fusion GST-thrombine, on retire le glutathion et on repasse sur colonne : GST se refixe et la protéine pure sort dans l'éluat ! <strong>Intéine mutée</strong> : auto-clivage sur un seul site sans protéase.<br><br><strong>Règles de clonage</strong> : Tag en <strong>N-term</strong> → respecter le cadre de lecture (retirer le STOP du Tag) ; Tag en <strong>C-term</strong> → vérifier la distance SD–ATG (et retirer le STOP du cDNA).",
+        mnemo: "« Gly = Souple, Ala = Rigide ; Entero après Lys (DDDDK), Thrombine entre Arg|Gly. »"
+      },
+      {
+        id: 25,
+        folderId: 'ch4',
+        front: "Limites des tests d'interaction in vitro (pull-down) et méthodes de validation in vivo",
+        hint: "Pourquoi un résultat sur colonne (GST pull-down) peut être trompeur, et quelles sont les 3 validations in vivo ?",
+        back: "<strong>Limites in vitro</strong> : un résultat négatif peut venir d'une modification de la protéine A par le Tag ; un résultat positif peut être un artefact car <em>in vivo</em> A et B peuvent ne pas être dans le même <strong>compartiment cellulaire ou tissu</strong>, avoir des <strong>concentrations très différentes</strong>, ou préférer un autre partenaire à plus forte affinité.<br><br><strong>Validations in vivo</strong> : 1) <strong>Co-immunoprécipitation (Co-IP)</strong> ; 2) <strong>Microscopie FRET</strong> (<em>Fluorescence Resonance Energy Transfer</em> : transfert d'énergie lumineuse du donneur à l'accepteur si très proches) ; 3) <strong>PLA</strong> (<em>Proximity Ligation Assay</em> : 2 anticorps primaires anti-A et anti-B + anticorps secondaires générant un signal de proximité).",
+        mnemo: "« In vitro = faux amis (compartiment, concentration) → Valider in vivo par Co-IP, FRET ou PLA. »"
+      },
+
+      // ==================== DOSSIER 5 : Ch.5 (6 cartes) ====================
+      {
+        id: 26,
+        folderId: 'ch5',
+        front: "Production chez les levures : Saccharomyces cerevisiae vs Pichia pastoris",
+        hint: "Plasmide naturel, sélection par auxotrophie, promoteur AOX1 et problème des glycosylations.",
+        back: "Les levures offrent un meilleur repliement/solubilité que <em>E. coli</em>, mais ajoutent trop de <strong>mannoses</strong> (glycosylations non humaines).<br>• <strong><em>S. cerevisiae</em></strong> : possède un plasmide naturel (6000 pb, ~50 copies/levure) ; transformation proche d'<em>E. coli</em> (choc 42°C ou électroporation) ; sélection par <strong>auxotrophie</strong> (la levure mutée ne fabrique plus un nutriment essentiel que le plasmide lui apporte).<br>• <strong><em>Pichia pastoris</em></strong> : pas de plasmide naturel (intégration), utilise le promoteur très fort <strong><code>P AOX1</code> inductible au méthanol</strong>, marqueur d'auxotrophie <strong><code>His4</code></strong> (+ ori bactérienne pour clonage dans <em>E. coli</em>).",
+        mnemo: "« S. cerevisiae = 50 copies naturelles ; Pichia = Méthanol + P AOX1 + His4. »"
+      },
+      {
+        id: 27,
+        folderId: 'ch5',
+        front: "Système Double Hybride chez la levure (Y2H) : principe et contrôles indispensables",
+        hint: "Gal4 coupé en DBD et AD, séquences UAS, gènes rapporteurs LacZ/His3, NLS et les 2 contrôles négatifs.",
+        back: "On sépare le facteur de transcription Gal4 en 2 domaines : <strong>DBD</strong> (<em>DNA Binding Domain</em>, fixé sur <strong>UAS</strong>) fusionné à la protéine appât <strong>X</strong>, et <strong>AD</strong> (<em>Activation Domain</em>) fusionné à la proie <strong>Y</strong> (souches <code>Gal4-/Gal80-, Trp-, Leu-, His-</code>). Si <strong>X et Y interagissent</strong>, DBD et AD se rapprochent et activent un promoteur faible commandant <strong>LacZ</strong> (bleu sur X-Gal) et <strong>His3</strong> (croissance sans histidine).<br><br><strong>Exigence clé</strong> : présence d'un <strong>NLS</strong> pour l'import nucléaire ! <strong>2 contrôles anti-faux positifs</strong> : 1) X seul (vérifier que X n'auto-active pas la transcription) ; 2) Y sans X (vérifier que Y ne se lie pas directement au DBD).",
+        mnemo: "« X-DBD + Y-AD dans le noyau (NLS) → Bleu (LacZ) + Pousse (His3). Toujours tester X seul et Y seul ! »"
+      },
+      {
+        id: 28,
+        folderId: 'ch5',
+        front: "Système Baculovirus / Bacmide (cellules d'insectes Sf9) : rôle de la polyhédrine et des 3 plasmides",
+        hint: "Pourquoi remplacer la polyhédrine, que portent les plasmides 1, 2 (Bacmide) et 3, et comment trie-t-on les colonies ?",
+        back: "Chez le ver à soie, le gène tardif <strong>polyhédrine</strong> a un promoteur très fort et est <strong>inutile</strong> à la réplication/capside (sert juste à protéger le virus sur les feuilles). On le remplace par le cDNA dans <em>E. coli</em> via <strong>3 plasmides</strong> :<br>• <strong>Plasmide 1</strong> (<code>TetR</code>) : code la <strong>transposase</strong> (constitutive) ciblant <code>attTn7</code>.<br>• <strong>Plasmide 2 = Bacmide</strong> (vecteur navette bactérie/insecte, <code>KanaR</code>) : ADN Baculovirus où la polyhédrine est remplacée par <code>Prom E. coli + SD + 24 pb attTn7 (8 AA) + codons SU α (lacZ)</code> → en phase, colonies <strong>bleues</strong>.<br>• <strong>Plasmide 3</strong> (<code>AmpR</code>) : cassette à transposer <code>ITR — Prom Polyhédrine — cDNA — PolyA — ITR</code>. Après transposition dans <code>attTn7</code>, des codons STOP prématurés cassent la SU α → colonies <strong>blanches</strong> !",
+        mnemo: "« 3 plasmides (Transposase + Bacmide bleu + Cassette ITR) → Transposition = Colonie BLANCHE = Bon bacmide. »"
+      },
+      {
+        id: 29,
+        folderId: 'ch5',
+        front: "Étapes de production de la protéine recombinante en cellules d'insectes Sf9 (après sélection du Bacmide)",
+        hint: "Transfection Sf9, particules recombinantes, réinfection (amplification) et lyse avec inhibiteur de protéases.",
+        back: "Une fois le <strong>Bacmide recombinant</strong> (colonie blanche) extrait d'<em>E. coli</em> :<br><strong>Étape 3</strong> : Transfection dans des cellules d'insectes <strong>Sf9</strong> → expression des gènes précoces (réplication virale), puis tardifs (capside) et lyse des Sf9 libérant des particules virales recombinantes.<br><strong>Étape 4</strong> : Récupération des particules virales pour <strong>réinfecter</strong> massivement de nouvelles Sf9 (<strong>amplification</strong>). L'utilisateur lyse lui-même les cellules avec un cocktail d'<strong>inhibiteurs de protéases (PIC)</strong>.<br><strong>Étape 5</strong> : Purification de la protéine recombinante depuis le lysat.",
+        mnemo: "« Sf9 tour 1 = Faire le stock de virus ; Sf9 tour 2 = Produire en masse + Lyse avec PIC. »"
+      },
+      {
+        id: 30,
+        folderId: 'ch5',
+        front: "Virus de la Vaccine (Vaccinia) : réplication cytoplasmique, sélection TK⁻ / BrdU et système à 2 virus",
+        hint: "Pourquoi le virus apporte ses propres polymérases, comment le BrdU élimine les virus sauvages, et rôle de T7 dans le système à 2 virus.",
+        back: "Génome ADN linéaire (~200 kb) restant dans le <strong>cytoplasme</strong> → le virus apporte ses propres <strong>ADN pol</strong> et <strong>ARN pol</strong>. Il code une <strong>thymidine kinase (TK)</strong> inutile dans des cellules immortalisées en division.<br><br><strong>Sélection par recombinaison homologue (HR)</strong> : on insère <code>Pvv — cDNA — PA</code> au milieu du gène <code>TK</code> d'un plasmide, puis on infecte (virus sauvage) + transfecte (plasmide). Si HR a lieu, le gène <code>TK</code> viral est <strong>inactivé</strong>. On infecte ensuite des cellules <strong>TK⁻</strong> en présence de <strong>BrdU</strong> : les virus sauvages (<code>TK+</code>) convertissent le BrdU en <strong>BrdUTP toxique</strong> (mort) ; seuls les virus recombinants (<code>TK-</code>) survivent (~10%).<br><strong>Système à 2 virus</strong> : Virus 1 (<code>Pvv-T7 RNApol</code>) + Virus 2 (<code>P T7-GOI</code>) → surexpression massive (ex. vaccin rage).",
+        mnemo: "« Vaccine = Cytoplasme ; HR casse TK → sur cellules TK⁻ + BrdU, le sauvage s'empoisonne au BrdUTP, le recombinant survit ! »"
+      },
+      {
+        id: 31,
+        folderId: 'ch5',
+        front: "Système MVA (Modified Vaccinia Ankara) et sélection par délétion/restauration du gène E3L",
+        hint: "Comment le MVA a été atténué sur CEF, rôle du gène E3L (interféron), et comment on obtient un MVA recombinant sans BrdU.",
+        back: "Le <strong>MVA</strong> est un virus de la vaccine <strong>atténué</strong> par passages répétés sur fibroblastes d'embryon de poulet (<strong>CEF</strong>) : il a perdu des gènes de pathogénicité et <strong>peut infecter l'homme/mammifères (et exprimer le gène) mais ne peut pas s'y répliquer</strong>. Pour faciliter la sélection, on délète le gène <strong>E3L</strong> (résistance à l'interféron) → le virus <strong>ΔE3L-MVA</strong> ne peut plus se répliquer sur CEF (uniquement sur cellules de hamster).<br><br><strong>Recombinaison</strong> : on infecte des <strong>CEF</strong> avec ΔE3L-MVA (portant une cassette neutre <code>1–2</code>) et on transfecte un plasmide portant <code>1 — Pvv — cDNA — PA — E3L — 2</code> (+ <code>B Ori</code> + <code>AmpR</code>). Seuls les virus ayant fait une <strong>recombinaison homologue</strong> récupèrent <strong>E3L</strong> (et le cDNA) et redeviennent capables d'effectuer un <strong>cycle lytique dans les CEF</strong> !",
+        mnemo: "« ΔE3L-MVA bloqué dans CEF ; le plasmide lui rend E3L + cDNA → seuls les recombinants survivent et se répliquent dans CEF ! »"
+      },
+
+      // ==================== DOSSIER 6 : Ch.6 (6 cartes) ====================
+      {
+        id: 32,
+        folderId: 'ch6',
+        front: "Les 4 marqueurs de sélection eucaryotes pour établir une lignée stable (OGM)",
+        hint: "Puromycine, Zéocine, G418 et Hygromycine — mode d'action et origine.",
+        back: "Pour maintenir un plasmide dans des cellules eucaryotes, on clone un gène de résistance bactérien entre un <strong>promoteur eucaryote</strong> et un <strong>signal polyA</strong> :<br>1) <strong>Puromycine</strong> : bloque la traduction (pro et eucaryotes) ;<br>2) <strong>Zéocine</strong> : casse l'ADN (pro et eucaryotes) ;<br>3) <strong>G418</strong> : inhibe la traduction (pro et eucaryotes ; même famille que néomycine/kanamycine qui n'agissent que sur les procaryotes) ;<br>4) <strong>Hygromycine</strong> : inhibiteur de traduction.<br>On les réserve aux eucaryotes pour des raisons de coût.",
+        mnemo: "« PuZoGH : Puro (traduction), Zéo (casse ADN), G418 (cousin Néo/Kana), Hygro. »"
+      },
+      {
+        id: 33,
+        folderId: 'ch6',
+        front: "Expression stable épisomale (EBV / HEK 293-EBNA) vs Intégration aléatoire (NHR)",
+        hint: "Différence entre maintien épisomal par EBNA1 et intégration chromosomique aléatoire (dilution, hétérochromatine, caractérisation).",
+        back: "• <strong>Système EBV (épisomal)</strong> : les cellules <strong>HEK 293-EBNA</strong> expriment l'activateur viral <strong>EBNA1</strong>, qui maintient et réplique sous forme <strong>circulaire épisomale</strong> (plusieurs copies, sans intégration) tout plasmide portant une <strong><code>EBV Ori</code></strong> + sélection (<code>PuroR</code>).<br><br>• <strong>Intégration génomique (NHR)</strong> : sans EBV Ori, le plasmide libre est dilué aux divisions et dégradé par les DNases. Sous pression de sélection (&gt;1 semaine), de rares cellules survivent par <strong>recombinaison non homologue (NHR)</strong> aléatoire. Chaque clone diffère par le <strong>lieu</strong> (risque d'extinction en <strong>hétérochromatine</strong>) et le <strong>nombre de copies</strong> → caractérisation obligatoire (Anticorps/WB, PCR ADNg, RT-qPCR).",
+        mnemo: "« EBV = Épisome multiple grâce à EBNA1 ; NHR = Intégration au hasard (attention hétérochromatine !). »"
+      },
+      {
+        id: 34,
+        folderId: 'ch6',
+        front: "Augmentation de l'efficacité d'intégration par transposons (Sleeping Beauty & PiggyBac) et transgenèse animale",
+        hint: "Séquences cibles TA vs TTAA, les 2 plasmides, chromatine ouverte, et pourquoi injecter l'ARNm de la transposase dans l'œuf.",
+        back: "Les transposons augmentent fortement l'intégration et ciblent préférentiellement l'<strong>euchromatine</strong> (chromatine ouverte). • <strong>Sleeping Beauty (SB)</strong> (poisson, réactivé) s'intègre sur les sites <strong><code>TA</code></strong>. • <strong>PiggyBac (PB)</strong> (insecte) s'intègre sur <strong><code>TTAA</code></strong>.<br><br><strong>Système à 2 plasmides</strong> : Plasmide 1 (<code>hCMV — Transposase — PA</code>) + Plasmide 2 (<code>ITR SB/PB — hCMV — GOI — PA — NeoR — ITR SB/PB</code>).<br><strong>Souris transgéniques</strong> : microinjection dans le <strong>pronucleus mâle</strong> de l'œuf du plasmide GOI + <strong>ARNm de la transposase</strong> (fabriqué <em>in vitro</em> via T7) au lieu d'un plasmide, car sa <strong>demi-vie courte</strong> évite des transpositions anarchiques ultérieures (sélection ensuite par PCR sur les souriceaux).",
+        mnemo: "« SB = TA (2 lettres), PB = TTAA (4 lettres) ; dans l'œuf, ARNm court = pas de sauts fous ! »"
+      },
+      {
+        id: 35,
+        folderId: 'ch6',
+        front: "Expression de plusieurs protéines sous un même promoteur : IRES vs T2A/P2A",
+        hint: "Compare la taille, le mécanisme (entrée interne vs saut ribosomique) et la stœchiométrie des protéines X et Y.",
+        back: "• <strong>Motif IRES (~200 pb)</strong> : structure secondaire permettant l'entrée interne d'un 2e ribosome indépendamment de la coiffe après le codon STOP de X. <strong>Inconvénients</strong> : taille assez grande et <strong>quantité de protéine Y inférieure à X</strong>.<br><br>• <strong>Motif T2A / P2A (~54 pb)</strong> : petite séquence d'AA finissant par <strong><code>P-G-P</code></strong> qui fait faire un <strong>saut au ribosome</strong> (pas de liaison peptidique entre G et P). On <strong>retire le codon STOP de X</strong> ; le ribosome libère X et continue directement sur Y (qui débute par P). <strong>Avantages</strong> : très compact et <strong>quantité égale (stœchiométrie 1:1) de X et Y</strong> !",
+        mnemo: "« IRES = grand et Y &lt; X ; T2A/P2A = petit (54 pb), sans STOP après X, saut G|P et X = Y ! »"
+      },
+      {
+        id: 36,
+        folderId: 'ch6',
+        front: "Production industrielle en cellules CHO : système DHFR⁻ / Méthotrexate (MTX)",
+        hint: "Amplification spontanée (1/10⁶), voies de secours (G, T, H), double rôle de DHFR et sélection par doses croissantes de MTX.",
+        back: "Les cellules <strong>CHO</strong> réalisent une <strong>amplification génomique spontanée</strong> rare (~1/10<sup>6</sup> cellules). Les cellules <strong>CHO DHFR⁻</strong> ne synthétisent plus de tétrahydrofolate (nécessaire pour TMP, IMP, glycine) et survivent grâce aux voies secondaires si on fournit <strong>Glycine, Thymine, Hypoxanthine (G, T, H)</strong>.<br><br>On transfecte un plasmide portant <code>P-CMV — GOI</code> + <code>Promoteur faible — DHFR</code>. 1) <strong>Sélection</strong> : milieu <strong>sans G, T, H</strong> → seuls les clones <code>DHFR+</code> poussent. 2) <strong>Amplification</strong> : on ajoute des <strong>doses croissantes de Méthotrexate (MTX)</strong> (inhibiteur dose-dépendant de DHFR). Seules les cellules ayant amplifié la région <code>DHFR + GOI</code> survivent → cycles d'amplification = surproduction industrielle !",
+        mnemo: "« Sans GTH on sélectionne, avec MTX croissant on force la cellule à photocopier DHFR + GOI ! »"
+      },
+      {
+        id: 37,
+        folderId: 'ch6',
+        front: "Cellules Drosophila S2 : particularité d'intégration et promoteur",
+        hint: "Nombre de copies intégrées spontanément, inducteur chimique et marqueur de sélection.",
+        back: "Lors de la transfection d'un plasmide dans les cellules d'insectes <strong><em>Drosophila</em> S2</strong>, il y a <strong>intégration spontanée d'une centaine de copies</strong> dans le génome. On utilise un promoteur inductible au <strong>cadmium (<code>P-Cd²⁺</code>)</strong> devant le GOI, couplé à un marqueur de sélection (ex. résistance à l'<strong>hygromycine</strong> <code>HygroR</code>).",
+        mnemo: "« S2 = 100 copies spontanées, allumées au Cadmium (Cd²⁺) et triées à l'Hygromycine. »"
+      },
+
+      // ==================== DOSSIER 7 : Ch.7 (7 cartes) ====================
+      {
+        id: 38,
+        folderId: 'ch7',
+        front: "Structure et cycle naturel d'un rétrovirus (GAG, PRO-POL, ENV, LTR)",
+        hint: "Constituants de la particule, motifs de l'ARN (R, U5, PBS, Ψ, PPT, U3), traduction par frameshift/épissage et division cellulaire.",
+        back: "Particule enveloppée (bicouche lipidique + <strong>ENV</strong> = SU/TM), matrice, capside (<strong>GAG</strong>), <strong>2 ARN simple brin</strong> (coiffés, polyA) + 3 enzymes (<strong>RTase, INT, PRO</strong>). Génome ARN : <code>5' CAP — R — U5 — PBS (fixe ARNt) — 5'ss — Ψ (encapsidation) — GAG — PRO/POL — 3'ss — ENV — PPT — U3 — R — polyA 3'</code>. La <strong>RTase</strong> fabrique un ADN double brin flanqué de <strong>2 LTR (<code>U3-R-U5</code>)</strong> : le <code>U3</code> de 3' est recopié en 5' (porte <strong>enhancer + promoteur</strong>), et le <code>R</code> de 3' sert de signal polyA.<br><br><strong>Expression</strong> : ARN génomique (non épissé) → <code>GAG</code>, et par <em>frameshift</em> → <code>GAG-PRO-POL</code> ; ARN sub-génomique (épissé) → <code>ENV</code>. Sortie par <strong>bourgeonnement</strong> (non lytique) + maturation par <code>PRO</code>. <strong>Limite</strong> : les rétrovirus classiques n'entrent dans le noyau <strong>qu'à la division cellulaire</strong>.",
+        mnemo: "« GAG = coque, POL = outils (RT/INT), ENV = clés ; U3 en 3' se recopie en 5' ! »"
+      },
+      {
+        id: 39,
+        folderId: 'ch7',
+        front: "Production de rétrovirus recombinants via les lignées d'empaquetage (PCL : Phoenix / HEK 293T)",
+        hint: "Séparation sur 3 plasmides, absence de Ψ sur les protéines virales, rôle de CYT2 et cycle unique.",
+        back: "On retire <code>gag-pro-pol</code> et <code>env</code> du génome viral (remplacés par le GOI) pour créer un virus réplicativement défectif. Les <strong>PCL</strong> (cellules <strong>Phoenix</strong> ou <strong>HEK 293T</strong>) produisent les protéines en <em>trans</em> via des plasmides <strong>sans signal Ψ</strong> :<br>1) <code>P RSV — gag-pro-pol — IRES — CYT2</code> (<code>NeoR</code> ; <strong>CYT2</strong> est un marqueur membranaire prouvant la présence complète de gag-pro-pol) ;<br>2) <code>P CMV — env</code> (<code>PuroR</code>) ;<br>3) Plasmide de transfert portant le génome viral avec <strong>Ψ</strong> et le GOI (<code>HygroR</code>). Les particules bourgeonnent dans le surnageant, transduisent la cellule cible (intégration du GOI), mais celle-ci ne peut plus produire de virus.",
+        mnemo: "« Seul le plasmide 3 a Ψ (le ticket d'embarquement) ; CYT2 vérifie que gag-pro-pol est entier ! »"
+      },
+      {
+        id: 40,
+        folderId: 'ch7',
+        front: "Risque de mutagenèse insertionnelle (essai X1-SCID) et principe des vecteurs SIN (Self-Inactivating)",
+        hint: "Pourquoi certains patients X1-SCID ont eu une leucémie, que devient ΔU3 après rétrotranscription et quel promoteur ajoute-t-on ?",
+        back: "L'intégration aléatoire peut inactiver un gène suppresseur de tumeur ou <strong>activer un oncogène voisin via l'enhancer du LTR</strong> (cas des leucémies dans la thérapie génique du <strong>X1-SCID</strong> avec le gène γc).<br><br><strong>Solution SIN</strong> : on délète la région enhancer/promoteur du <code>U3</code> en 3' → <strong><code>ΔU3</code></strong>. Lors de la rétrotranscription dans la cellule cible, le <code>ΔU3</code> en 3' est <strong>recopié en 5'</strong> : les 2 LTR deviennent <code>ΔU3-R-U5</code> (<strong>plus d'enhancer viral !</strong>). Pour exprimer le GOI, on insère alors un <strong>promoteur interne sans enhancer</strong> juste devant le GOI.",
+        mnemo: "« SIN = Suicide du LTR : le ΔU3 de droite se copie à gauche → fini l'enhancer qui réveille les oncogènes ! »"
+      },
+      {
+        id: 41,
+        folderId: 'ch7',
+        front: "Lentivirus (HIV) : rôles clés de cPPT, TAT/TAR et REV/RRE",
+        hint: "Comment un lentivirus infecte-t-il les cellules au repos (non divisantes) et à quoi servent TAT et REV ?",
+        back: "Les lentivirus (dérivés du HIV) transduisent aussi les <strong>cellules quiescentes (au repos)</strong> grâce au <strong><code>cPPT</code></strong> (central Polypurine Tract) qui forme un <strong>ADN FLAP</strong> assurant l'import actif dans le noyau.<br><br><strong>Régulation HIV</strong> :<br>• <strong>TAT / TAR</strong> : la Pol II se bloque sur la boucle ARN <strong><code>TAR</code></strong> (transcription bas bruit) ; la protéine <strong>TAT</strong> se lie à <code>TAR</code> et débloque une transcription massive.<br>• <strong>REV / RRE</strong> : la protéine <strong>REV</strong> se fixe sur l'élément <strong><code>RRE</code></strong> pour permettre l'<strong>export nucléaire des ARN viraux non épissés</strong> (génomiques).",
+        mnemo: "« cPPT = Passeport noyau (cellule au repos) ; TAT débloque TAR (Transcription) ; REV sort RRE (Export sans épissage). »"
+      },
+      {
+        id: 42,
+        folderId: 'ch7',
+        front: "Lentivirus recombinants SIN de 3e génération : les 4 plasmides en HEK293 et pseudo-typing",
+        hint: "LTR hybride RSV/HIV (sans TAT), transfection transitoire (toxicité VSV-G), et protéines d'enveloppe alternatives.",
+        back: "En <strong>3e génération</strong>, on supprime totalement <code>TAT</code> en créant un <strong>LTR hybride en 5'</strong> (<code>U3 du RSV</code> + <code>R-U5 du HIV</code>) qui fonctionne sans TAT, et on garde <code>ΔU3</code> en 3' (SIN). <strong>Pseudo-typing</strong> : on remplace l'enveloppe HIV (limitée aux LT CD4+) par <strong>VSV-G</strong> (se lie au récepteur LDLr présent partout → spectre très large), ou l'enveloppe de la <strong>rougeole</strong> (CSH) ou <strong>GALV</strong> (lymphocytes B/T primaires).<br><br><strong>VSV-G étant toxique</strong>, on réalise une <strong>transfection transitoire</strong> (sans marqueur de sélection) de <strong>4 plasmides dans HEK293</strong> : 1) Transfert (<code>LTR hybride RSV — PBS — Ψ — cPPT — Prom interne — GOI — RRE — PPT — ΔU3-R-U5</code>) ; 2) <code>hCMV — gag-pro-pol — PA</code> ; 3) <code>hCMV — VSV-G — PA</code> ; 4) <code>hCMV — REV — PA</code>.",
+        mnemo: "« 3e gén = 4 plasmides transitoires en HEK293 : Transfert (RSV/ΔU3) + GagPol + VSV-G (toxique!) + REV. »"
+      },
+      {
+        id: 43,
+        folderId: 'ch7',
+        front: "Lentivirus intégrase-défectifs et séquences isolantes (Insulators) en thérapie génique (β-thalassémie)",
+        hint: "Comment éviter toute intégration dans des cellules quiescentes, et où place-t-on l'Insulator pour isoler un minigène à enhancers ?",
+        back: "• <strong>Lentivirus défectueux pour l'intégration</strong> : une <strong>intégrase mutée</strong> empêche l'intégration chromosomique (zéro risque de mutagenèse insertionnelle), mais le génome épisomal est dilué aux divisions → utilisable uniquement sur <strong>cellules quiescentes</strong>.<br><br>• <strong>Thérapie de la β-thalassémie (minigène β-globine)</strong> : le minigène nécessite ses propres <strong>enhancers</strong> (LCR) qui risquent d'activer des gènes voisins. On insère une séquence isolante (<strong>Insulator = INS</strong>) dans le LTR 3' (<code>ΔU3-INS-R-U5</code>). Après rétrotranscription, l'Insulator est <strong>dupliqué aux deux extrémités</strong> (5' et 3'), isolant totalement les enhancers du reste du génome !",
+        mnemo: "« INS dans le LTR 3' → copié en 5' et 3' → double mur coupe-feu autour des enhancers du minigène ! »"
+      },
+      {
+        id: 44,
+        folderId: 'ch7',
+        front: "AAV (Adeno-Associated Virus) et production d'AAV recombinants (rAAV) dans HEK293",
+        hint: "Taille limite (4700 b), ADN sb, 12 sérotypes, chr 19 vs épisomal en rAAV, et les 3 plasmides dans HEK293 (qui porte déjà E1A/E1B).",
+        back: "<strong>AAV naturel</strong> : capside dodécaédrique nue (<code>VP1, VP2, VP3</code>, <strong>12 sérotypes</strong> déterminant le tropisme), <strong>ADN simple brin de 4700 bases</strong> bordé de 2 <strong>ITR</strong>, codant <strong>REP</strong> (réplication/intégration) et <strong>CAP</strong> (capside). S'intègre au site neutre du <strong>chromosome 19</strong> et nécessite un virus auxiliaire (<strong>Adénovirus</strong> : <code>E1A, E1B, E2A, E4, VA RNAs</code>) pour se répliquer.<br><br><strong>rAAV</strong> : on remplace <code>REP-CAP</code> par <code>hCMV — GOI — PA</code> entre les 2 ITR (taille max <strong>~4,5–4,7 kb</strong>). Sans REP, le rAAV est <strong>non intégratif (épisomal)</strong> → réservé aux <strong>cellules quiescentes</strong>. <strong>Production (3 plasmides dans HEK293 qui fournit déjà <code>E1A/E1B</code>)</strong> : 1) <code>ITR — Prom — GOI — PA — ITR</code> ; 2) <code>REP — CAP</code> ; 3) Helper adénoviral (<code>E2A, E4A, VA RNAs</code>).",
+        mnemo: "« AAV = 4,7 kb max, 12 sérotypes ; rAAV sans REP = épisome (cellules au repos) ; 3 plasmides dans HEK293 (+ E1A/E1B déjà là). »"
+      },
+
+      // ==================== DOSSIER 8 : Ch.8 (5 cartes) ====================
+      {
+        id: 45,
+        folderId: 'ch8',
+        front: "Interférence à l'ARN par siRNA : mécanisme (DICER, RISC/AGO, Slicing) et stabilisation",
+        hint: "Structure 19 pb + 2 nt débordants, brin guide vs passager, dégradation transitoire et modifications chimiques.",
+        back: "Le <strong>KD</strong> (Knock-Down) est une extinction partielle (reste ~15% d'expression), transitoire avec un siRNA.<br><br><strong>Mécanisme</strong> : <strong>DICER</strong> clive les ARNdb en <strong>siRNA</strong> (19 pb + 2 nt débordants en 3'). Le complexe <strong>RISC</strong> (contenant une protéine <strong>Argonaute = AGO</strong>) ne conserve que le <strong>brin guide</strong> (antisens) et rejette le brin <em>passenger</em>. En cas de <strong>complémentarité parfaite</strong> avec l'ARNm cible (souvent 3'UTR ou exon constitutif), AGO réalise un <strong>slicing</strong> (coupure en 2), exposant des bouts non protégés aussitôt détruits par les RNases. <strong>Stabilisation chimique</strong> des siRNA achetés : protection des <code>2'/3'-OH</code> (fluor ou méthyle) et du <code>5'</code> (phosphorothioate).",
+        mnemo: "« DICER découpe 19+2 → RISC/AGO garde le Guide → Homologie 100% = Slicing (transitoire). »"
+      },
+      {
+        id: 46,
+        folderId: 'ch8',
+        front: "Règles de choix d'une séquence cible pour siRNA / ARNi et gestion des effets Off-Target",
+        hint: "Exon constitutif, asymétrie thermodynamique (AT vs GC), région seed (2–8), BLAST et réponse interféron.",
+        back: "Pour concevoir une séquence cible de <strong>19 nt</strong> :<br>1) Cibler un <strong>exon constitutif</strong> (commun à tous les isoformes d'épissage/polyA) ;<br>2) <strong>Vérifier l'unicité</strong> dans les bases de données (BLAST) pour éviter les <strong>off-targets</strong>, en particulier sur la <strong>région seed (nt 2 à 8)</strong> qui exige 100% d'hybridation ;<br>3) <strong>Asymétrie thermodynamique</strong> : le brin guide sélectionné par RISC est celui dont l'extrémité <strong>5' du guide</strong> (côté 3' du brin sens) est <strong>riche en A/U</strong> (plus facile à dérouler), et l'autre extrémité riche en <strong>G/C</strong> ;<br>4) Contrôles : tester plusieurs siRNA par Western Blot, surveiller la <strong>réponse interféron</strong> non spécifique et vérifier l'absence d'off-target (ex. comparer à un KO).",
+        mnemo: "« C.A.S.I : Constitutif (exon), Asymétrie (AU côté 5' guide / GC à l'autre bout), Seed 2–8 unique (BLAST), Interféron/WB contrôlés. »"
+      },
+      {
+        id: 47,
+        folderId: 'ch8',
+        front: "Knock-Down stable par shRNA : structure, promoteur Pol III (U6/H1) et vectorisation",
+        hint: "Pourquoi la Pol III (U6 avec +1 = G, H1), terminateur 6T, structure en épingle à cheveux et vecteurs possibles.",
+        back: "Pour un <strong>KD stable</strong>, on fait transcrire un <strong>shRNA</strong> (<em>small hairpin RNA</em>) par l'<strong>ARN Pol III</strong> via les promoteurs constitutifs <strong><code>U6</code></strong> (exige impérativement un <strong><code>G</code> en +1</strong>) ou <strong><code>H1</code></strong>, et un terminateur <strong><code>TTTTTT</code> (6T)</strong>.<br><br>Séquence : <code>19 nt sens — boucle (~6 nt) — 19 nt antisens — 6T</code> → forme une épingle à cheveux avec <code>UU</code> en 3', clivée par <strong>DICER</strong> en siRNA fonctionnel. <strong>Vectorisation</strong> : plasmide (+ sélection), transposons SB/PB, AAV (cellules quiescentes), ou <strong>lentivirus SIN</strong> (en ajoutant une cassette <code>PGK sans enhancer — NeoR</code> + <code>wPRE</code>).",
+        mnemo: "« shRNA = Pol III (U6 exige G en +1) + épingle 19-boucle-19' + 6T → DICER en fait un siRNA permanent. »"
+      },
+      {
+        id: 48,
+        folderId: 'ch8',
+        front: "Knock-Down stable par shRNA-miR (shmiR) : voie Drosha/Dicer, avantages et vecteur lentiviral",
+        hint: "Différence miRNA naturel vs shmiR, promoteur Pol II, couplage GFP, et les 2 interdictions dans le transfert lentiviral.",
+        back: "Les <strong>miRNA naturels</strong> (transcrits par <strong>Pol II</strong> en <code>pri-miR</code> coiffé/polyA) sont clivés dans le noyau par <strong>Drosha</strong> (base de la boucle) en <code>pre-miR</code>, puis par <strong>Dicer</strong> (22 nt) → homologie partielle en 3'UTR = blocage de traduction. Dans un <strong>shmiR</strong>, on garde la structure reconnue par <strong>Drosha</strong>, mais on remplace la tige de <strong>22 nt</strong> par une séquence <strong>100% complémentaire</strong> de la cible → <strong>Slicing (KD)</strong> !<br><br><strong>Avantages</strong> : transcrit par <strong>Pol II</strong> (permet promoteurs inductibles ou tissu-spécifiques) et possibilité de coupler une <strong>GFP</strong> sur le même transcrit (<code>hCMV-P-mini — GFP — DNA mini-miR</code>). <strong>2 règles critiques dans le lentivirus</strong> : <strong>1) PAS d'enhancer</strong> dans le promoteur interne ; <strong>2) PAS de signal polyA interne</strong> (sinon l'ARN génomique viral est coupé prématurément dans les HEK293 ! On utilise le polyA du LTR 3').",
+        mnemo: "« shmiR = Pol II + GFP + Drosha → Dicer (22 nt) → Slicing. En lentivirus : Zéro Enhancer, Zéro PolyA interne ! »"
+      },
+      {
+        id: 49,
+        folderId: 'ch8',
+        front: "Knock-Down (ou expression) inductible : systèmes Tet-Off (tTA) vs Tet-On (rtTA3 + Dox)",
+        hint: "Fusion TetR + VP16, pourquoi Tet-On est préféré, promoteur TRE (6–8 opérateurs) et vecteur tout-en-un lentiviral.",
+        back: "On fusionne le domaine de liaison bactérien <code>TetR</code> au domaine activateur viral <strong><code>VP16</code></strong>.<br>• <strong>Tet-Off (<code>tTA</code>)</strong> : actif sans tétracycline ; l'ajout de tétracycline éteint la transcription (peu pratique : faut en mettre en continu).<br>• <strong>Tet-On (<code>rtTA3</code>, reverse tTA)</strong> : <code>rTetR</code> muté ne fixe l'opérateur <strong>qu'en présence de doxycycline (Dox)</strong> (analogue plus stable de la tétracycline) → passe de OFF à <strong>ON</strong> !<br><br>Le promoteur <strong><code>TRE</code></strong> combine <strong>6 à 8 opérateurs <code>tetO</code></strong> + promoteur minimal <code>hCMV min</code>. <strong>Lentivirus tout-en-un</strong> : <code>Prom TRE — GFP — DNA mini-miR</code> + cassette constitutive <code>Prom PGK (sans enhancer) — rtTA3 — T2A — HygroR</code> (sans polyA interne !).",
+        mnemo: "« Tet-ON = rtTA3 + Dox allume TRE (6–8 opérateurs) ; PGK fait rtTA3-T2A-HygroR en continu. »"
+      },
+
+      // ==================== DOSSIER 9 : Ch.9 (6 cartes) ====================
+      {
+        id: 50,
+        folderId: 'ch9',
+        front: "Principe du Knock-Out (KO), Knock-In (KI), choix du site de coupure et mécanisme NMD",
+        hint: "DSB → NHEJ/InDels vs HR + matrice, où couper dans le gène (exons constitutifs, 2e ATG) et règle des 50–55 nt du NMD.",
+        back: "• <strong>KO (expression = 0)</strong> : cassure double brin ciblée (<strong>DSB</strong>) réparée par <strong>NHEJ</strong> (infidèle) créant des <strong>InDels</strong>. Un décalage du cadre de lecture (non multiple de 3) génère un <strong>codon STOP prématuré (PTC)</strong> détruisant l'ARNm par <strong>NMD</strong> (<em>Nonsense-Mediated Decay</em>, actif si le PTC est à <strong>≥ 50–55 nt en amont d'une jonction exon-exon</strong>).<br>• <strong>Où couper ?</strong> Dans un <strong>exon constitutif</strong>, proche de l'ATG mais <strong>après tout 2e ATG alternatif</strong> (pour éviter une protéine tronquée fonctionnelle) ; ou faire <strong>2 coupures</strong> pour déléter un petit gène.<br>• <strong>KI</strong> : on apporte en plus une <strong>matrice d'ADN</strong> (bras donneurs L et R + modification <code>m</code>) pour favoriser la <strong>recombinaison homologue (HR)</strong> ; ajouter des <strong>mutations synonymes</strong> sur le PAM/seed dans la matrice pour <strong>empêcher la recoupe</strong> par Cas9 !",
+        mnemo: "« KO = NHEJ + InDels (≠ multiple de 3) + NMD (≥50-55 nt avant jonction) ; KI = HR + Matrice + mutations synonymes anti-recoupe. »"
+      },
+      {
+        id: 51,
+        folderId: 'ch9',
+        front: "Mécanisme CRISPR-Cas9 : PAM, sgRNA, lieu de coupure et Seed Region",
+        hint: "Rôle de Cas1/Cas2, composition du sgRNA (crRNA + tracrRNA), séquence PAM (NGG) et nt 1 à 12 de la seed region.",
+        back: "Immunité bactérienne (Cas1/Cas2 intègrent des fragments phagiques). L'outil simplifié utilise <strong>Cas9</strong> + un <strong>sgRNA</strong> (<em>single guide RNA</em>) = <strong><code>crRNA</code> (guide de 20 nt ciblant l'ADN)</strong> + <strong><code>tracrRNA</code> (scaffold)</strong>. Cas9 scanne l'ADN à la recherche d'un motif <strong>PAM (<code>5'-NGG-3'</code>)</strong> immédiatement en 3' de la cible, ouvre l'ADN et <strong>coupe les 2 brins à 3–4 nt en amont du PAM</strong>.<br><br><strong>Spécificité (On- vs Off-target)</strong> : parmi les 20 nt du guide, les <strong>12 nucléotides adjacents au PAM (= Seed region)</strong> exigent une <strong>homologie parfaite</strong> (des mésappariements dans les 8 premiers nt distaux sont tolérés → risque d'off-target si la seed matche ailleurs).",
+        mnemo: "« Guide 20 nt + PAM NGG → Coupe 3–4 nt avant PAM ; les 12 nt collés au PAM (Seed) = 0 faute tolérée ! »"
+      },
+      {
+        id: 52,
+        folderId: 'ch9',
+        front: "Vectorisation de CRISPR-Cas9 (Plasmide, AAV, Lentivirus, VLP, ARNm, complexe RNP)",
+        hint: "Pourquoi transfection transitoire en plasmide, NLS, limite des AAV, et intérêt des VLP et RNP.",
+        back: "1) <strong>Plasmide (transfection transitoire obligatoire</strong> pour éviter que Cas9 ne coupe partout) : <code>P-U6 — 20 nt crRNA (cloné via BsmBI) — tracrRNA — 6T</code> + <code>hCMV-P — Kozak — NLS — Cas9 humanisée — NLS (— T2A — GFP) — PA</code>.<br>2) <strong>AAV</strong> : limité à 4,5 kb → mini-Cas9 ou <strong>2 AAV</strong>.<br>3) <strong>Lentivirus inductible</strong> : <code>P-U6-sgRNA</code>, <code>P-TRE-Cas9</code> et <code>PGK-rtTA3-P2A-GFP</code>.<br>4) <strong>VLP (<em>Virus-Like Particles</em>)</strong> : sans génome viral (très sûr), co-transfection HEK de <code>GAG-PRO-POL</code> (MLV) + fusion <code>GAG-Cas9</code> + <code>gRNA</code> + enveloppe.<br>5) <strong>Transfection directe ARNm Cas9 + sgRNA</strong> (transcrits via T7).<br>6) <strong>Complexe RNP (protéine Cas9 + gRNA assemblés in vitro)</strong> ± matrice ADN (pour KI / microinjection œuf) : action rapide, dégradé vite → moins d'off-targets !",
+        mnemo: "« Cas9 = toujours humanisée + 2 NLS + transitoire (ou inductible/RNP/VLP) pour limiter les coupures off-target. »"
+      },
+      {
+        id: 53,
+        folderId: 'ch9',
+        front: "Validation d'un Knock-Out CRISPR : test T7E1, dilution limite, séquençage et Western Blot",
+        hint: "Que coupe l'endonucléase T7E1, pourquoi faire une dénaturation/renaturation, et quels critères exiger sur les clones ?",
+        back: "1) <strong>Test d'efficacité du sgRNA (T7E1)</strong> : PCR autour de la coupure sur ADNg → <strong>dénaturation puis renaturation</strong> formant des <strong>hétéroduplex</strong> (mésappariements WT/InDel ou InDel1/InDel2) → digestion par <strong>T7 Endonucléase I</strong> qui coupe uniquement les mésappariements. Sur gel : 1 bande = 100% WT ; <strong>3 bandes</strong> (ou bandes coupées intenses) = CRISPR efficace !<br>2) <strong>Clonage par dilution limite</strong> (1 cellule/puits).<br>3) <strong>Expertise du clone KO</strong> : <strong>Séquençage</strong> des deux allèles (aucun allèle WT, et <strong>aucun InDel multiple de 3</strong> qui préserverait l'ORF) + <strong>Western Blot</strong> (vérifier l'absence totale de protéine).",
+        mnemo: "« T7E1 coupe les bulles d'hétéroduplex → 3 bandes = ça a coupé ! Clone KO = 0 WT, ≠ multiple de 3, 0 bande en WB. »"
+      },
+      {
+        id: 54,
+        folderId: 'ch9',
+        front: "Optimisations de Cas9 et applications de la dCas9 (dead Cas9)",
+        hint: "Cas9 haute fidélité, Cpf1, PAM relâchées ; et les 4 fusions possibles avec dCas9 (VP16, KRAB, GFP, capture de FT).",
+        back: "<strong>Optimisations</strong> : versions <em>High-Fidelity</em> (moins d'off-target), orthologues bactériens (ex. <strong>Cpf1</strong>, très fidèle, PAM différent), ou <strong>PAM relâchées</strong> (plus courtes, élargissent les cibles).<br><br><strong>dCas9 (<em>dead Cas9</em>)</strong> : mutée sur ses 2 sites catalytiques, elle <strong>ne coupe plus</strong> mais sert de GPS moléculaire ciblant une séquence précise :<br>• <strong>Activation (CRISPRa)</strong> : fusion <code>dCas9-VP16AD</code> ;<br>• <strong>Répression (CRISPRi)</strong> : fusion <code>dCas9-KRAB</code> ;<br>• <strong>Imagerie génomique</strong> : fusion <code>dCas9-GFP</code> (avec plusieurs sgRNA pour un signal visible) ;<br>• <strong>Identification de facteurs de transcription (FT)</strong> : <code>dCas9</code> sur un promoteur + pontage formaldéhyde + purification + spectrométrie de masse.",
+        mnemo: "« dCas9 = GPS sans ciseaux : +VP16 allume, +KRAB éteint, +GFP éclaire, +Formaldéhyde pêche les FT. »"
+      },
+      {
+        id: 55,
+        folderId: 'ch9',
+        front: "Nickases (D10A / H840A) et Édition de bases (Base Editing : C→T avec APOBEC1 et UGI)",
+        hint: "Comment nCas9 (D10A), APOBEC1 et UGI coopèrent-ils pour convertir définitivement une paire C:G en T:A sans cassure double brin ?",
+        back: "Les <strong>nickases (<code>nCas9</code> D10A ou H840A)</strong> ne coupent qu'<strong>un seul brin</strong> (évite le NHEJ, favorise le KI ou l'édition de bases).<br><br><strong>Base Editing (<code>C→T</code>)</strong> : on fusionne <strong><code>nCas9 (D10A)</code></strong> + <strong>cytidine désaminase (<code>APOBEC1</code>)</strong> + inhibiteur <strong><code>UGI</code></strong>.<br>1) <code>APOBEC1</code> désamine une <strong>Cytosine (<code>C</code>) en Uracile (<code>U</code>)</strong> sur le brin non clivé (sens).<br>2) <strong><code>UGI</code></strong> bloque l'<strong>Uracile ADN Glycosylase</strong> cellulaire pour l'empêcher de réparer le <code>U</code> en <code>C</code>.<br>3) <code>nCas9 (D10A)</code> fait un <strong>nick</strong> (coupure simple brin) sur le <strong>brin complémentaire</strong> (portant le <code>G</code>).<br>4) La machinerie de réparation utilise le brin intact (avec <code>U</code>) comme modèle et remplace le <code>G</code> par un <strong><code>A</code></strong> (<code>U:A</code>), puis au cycle suivant <code>U</code> devient <code>T</code> (<strong>paire <code>T:A</code> définitive</strong>). Ex. <code>CAG (Gln) → TAG (STOP)</code> ! (Édition <code>A→G</code> aussi possible via inosine).",
+        mnemo: "« Base Editing = Trio D10A + APOBEC1 + UGI : APOBEC change C→U, UGI bloque la gomme, D10A entaille en face pour forcer le A ! »"
+      },
+
+      // ==================== DOSSIER 10 : Examen Type Q1–Q5 (5 cartes) ====================
+      {
+        id: 56,
+        folderId: 'exam',
+        front: "[Examen Q1 — 4 pts] Cloner l'ADNc du récepteur R (cellules H, COS, sonde X-AP) : quelle stratégie exacte ?",
+        hint: "Cellules sources de la banque, structure du vecteur (pcDNA3), pools/super-pools en COS et révélation X-AP.",
+        back: "1) <strong>Origine de la banque</strong> : ARNm extraits des <strong>cellules humaines H</strong> (qui expriment le récepteur R).<br>2) <strong>Structure du vecteur</strong> (type <strong>pcDNA3</strong>) : <code>P CMV</code>, MCS (cDNA de H), signal <code>PolyA</code> (BGH), <strong><code>SV40 ori</code></strong> (indispensable pour réplication massive dans COS via Large T), <code>B Ori</code> (ColE1) et <code>AmpR</code> (clonage dans <em>E. coli</em>).<br>3) <strong>Protocole de criblage</strong> : amplifier la banque en <em>E. coli</em>, préparer des <strong>pools</strong> (ex. ~150 plasmides) / super-pools, <strong>diviser chaque pool en 2 fractions</strong> (stockage vs test) → transfecter des <strong>cellules COS</strong> (DEAE-dextran) → attendre <strong>48–72 h</strong> → incuber avec <strong>X-AP</strong> (protéine X-Phosphatase Alcaline), laver, ajouter le substrat chromogène → identifier le pool positif → récupérer la fraction stockée, retransformer <em>E. coli</em>, subdiviser les pools et répéter jusqu'à isoler la colonie unique (puis séquençage).",
+        mnemo: "« Banque de H → Vecteur à SV40 Ori → Pools coupés en 2 → COS 48h → X-AP → Subdivision jusqu'au clone unique. »"
+      },
+      {
+        id: 57,
+        folderId: 'exam',
+        front: "[Examen Q2 — 4 pts] Produire des anticorps anti-R chez la souris via le système MVA : définition et protocole",
+        hint: "Définition du MVA, virus ΔE3L-MVA, schéma du plasmide donneur (1-Pvv-R-PA-E3L-2), cellules CEF et recombinaison homologue.",
+        back: "1) <strong>Système MVA</strong> : <em>Modified Vaccinia Ankara</em>, virus de la vaccine atténué par passages sur fibroblastes d'embryon de poulet (<strong>CEF</strong>). Il infecte les mammifères (souris/homme) et y exprime la protéine antigénique R (déclenchant la production d'anticorps), mais est <strong>incapable de s'y répliquer</strong> (haute biosécurité).<br><br>2) <strong>Obtention des particules recombinantes</strong> : on part du virus <strong>ΔE3L-MVA</strong> (délété du gène de résistance à l'interféron <code>E3L</code>, donc incapable de faire un cycle lytique dans les CEF, et portant une cassette neutre <code>1–2</code>). On construit un plasmide bactérien (<code>B Ori</code>, <code>AmpR</code>) contenant : <strong><code>[1] — Pvv — ADNc(R) — PolyA — E3L — [2]</code></strong>. On <strong>infecte des cellules CEF</strong> par ΔE3L-MVA et on les <strong>transfecte</strong> avec ce plasmide. Seuls les virus ayant subi une <strong>recombinaison homologue</strong> entre 1 et 2 intègrent <code>R</code> ET restaurent <code>E3L</code> → ils accomplissent le cycle lytique dans les CEF et on récolte des particules MVA recombinantes pures pour immuniser les souris.",
+        mnemo: "« MVA = infecte souris sans réplication ; Sélection = ΔE3L-MVA + Plasmide [1-Pvv-R-PA-E3L-2] en CEF. »"
+      },
+      {
+        id: 58,
+        folderId: 'exam',
+        front: "[Examen Q3 — 2 pts] Comment choisir la séquence cible pour un Knock-Down du récepteur R par ARNi ?",
+        hint: "Liste les 5 critères attendus pour décrocher les 2 points complets sans oubli.",
+        back: "1) Choisir une séquence de <strong>19 nt</strong> (pour siRNA/shRNA) ou <strong>22 nt</strong> (pour shmiR) située dans un <strong>exon constitutif</strong> du gène R (présent sur tous les transcrits alternatifs).<br>2) Vérifier la <strong>spécificité par alignement (BLAST)</strong> sur le transcriptome humain pour éviter les effets <strong>off-target</strong>, avec une vigilance absolue sur la <strong>région seed (nt 2 à 8)</strong> qui doit être unique (0 mésappariement toléré).<br>3) Respecter l'<strong>asymétrie thermodynamique</strong> pour orienter le chargement du <strong>brin guide</strong> dans RISC : extrémité 5' du brin guide riche en <strong>A/U</strong> (facile à dérouler) et extrémité 3' du guide riche en <strong>G/C</strong>.<br>4) Éviter les structures secondaires complexes de l'ARNm cible.<br>5) Designer plusieurs séquences candidates et les valider expérimentalement (Western Blot / RT-qPCR + contrôles négatifs/off-target).",
+        mnemo: "« 19/22 nt + Exon constitutif + BLAST (Seed 2–8) + Asymétrie AU/GC + Test WB. »"
+      },
+      {
+        id: 59,
+        folderId: 'exam',
+        front: "[Examen Q4 — 6 pts] Protocole complet de Knock-Down de R par shRNA-miR via lentivirus 3e gén dans les cellules H",
+        hint: "Dessine les 4 plasmides pour HEK293, vérifie les 2 pièges (enhancer / polyA interne), puis donne les étapes jusqu'à la validation dans H.",
+        back: "<strong>1) Structure des 4 plasmides (co-transfection transitoire dans HEK293 car VSV-G est toxique)</strong> :<br>• <strong>Plasmide 1 (Transfert SIN 3e gén)</strong> (<code>B Ori</code>, <code>AmpR</code>) : <code>LTR hybride (U3 RSV - R - U5)</code> — <code>PBS</code> — <code>Ψ</code> — <code>cPPT</code> — <code>RRE</code> — <strong><code>Prom interne sans enhancer (ex. hCMV-mini) — GFP — DNA mini-miR (ciblant R sur 22 nt)</code></strong> — <code>wPRE</code> — <code>PPT</code> — <code>ΔU3-R-U5</code> (<strong>⚠️ AUCUN signal polyA interne !</strong>).<br>• <strong>Plasmide 2</strong> : <code>hCMV — gag-pro-pol — PA</code> (sans Ψ).<br>• <strong>Plasmide 3</strong> : <code>hCMV — VSV-G — PA</code> (pseudo-typing large spectre via LDLr).<br>• <strong>Plasmide 4</strong> : <code>hCMV — REV — PA</code> (export ARN génomique via RRE).<br><br><strong>2) Étapes du protocole</strong> : a) Clonage du mini-miR anti-R dans le plasmide 1 (<em>E. coli</em> + séquençage) ; b) Co-transfection transitoire des 4 plasmides dans <strong>HEK293</strong> ; c) Récolte du surnageant contenant les particules lentivirales (48–72 h) ; d) <strong>Transduction</strong> des cellules humaines <strong>H</strong> (RTase recopie <code>ΔU3</code> en 5' → vecteur SIN intégré) ; e) Sélection/tri des cellules vertes (<strong>GFP+</strong>, ou résistance antibiotique sans enhancer) ; f) Validation du KD de R par <strong>RT-qPCR et Western Blot</strong>.",
+        mnemo: "« 4 plasmides en HEK293 (Transfert sans polyA interne + GagPol + VSV-G + REV) → Surnageant → Transduction H → Tri GFP → WB. »"
+      },
+      {
+        id: 60,
+        folderId: 'exam',
+        front: "[Examen Q5 — 4 pts] KO précis de R en mutant CAG (Gln) → TAG (STOP) dans 5'-GATGCAGTTGTATTGTGTAGTGG-3' : stratégie & plasmide",
+        hint: "Repère le PAM TGG en 3', identifie le C à muter en T → c'est du Base Editing (APOBEC1-nCas9(D10A)-UGI) ! Vérifie aussi la fenêtre et le crRNA de 20 nt.",
+        back: "<strong>1) Analyse de la séquence (23 nt)</strong> : <code>5'-GATGCAGTTGTATTGTGTAG</code><strong><code>TGG</code></strong><code>-3'</code>. Les 3 dernières bases <strong><code>TGG</code></strong> forment un <strong>PAM (<code>NGG</code>)</strong> ! Les <strong>20 nt</strong> juste en amont constituent exactement le <strong>guide <code>crRNA</code></strong> : <code>5'-GATGCAGTTGTATTGTGTAG-3'</code> (le <code>C</code> du codon <code>CAG</code> est en position 5 depuis le 5', soit en plein dans la fenêtre d'édition).<br><br><strong>2) Stratégie choisie : Base Editing (C → T)</strong> pour convertir précisément <code>CAG</code> (Gln) en <code>TAG</code> (STOP prématuré → déclenchement du <strong>NMD</strong> dans le 1er exon → KO propre sans cassure double brin ni InDels). <em>(Remarque : un KI par HR avec matrice portant <code>TAG</code> + mutation synonyme du PAM est une alternative, mais le Base Editing est la réponse royale du cours !)</em><br><br><strong>3) Éléments sur le plasmide (transfection transitoire dans les cellules H)</strong> :<br>• Partie bactérienne : <code>B Ori</code> + <code>AmpR</code>.<br>• Cassette <strong>sgRNA</strong> : <code>Prom U6</code> (+1 = <code>G</code>, déjà présent au début de <code>GATGC...</code> !) — <code>20 nt crRNA (GATGCAGTTGTATTGTGTAG)</code> — <code>tracrRNA</code> — <code>TTTTTT</code> (terminateur Pol III).<br>• Cassette <strong>Éditeur de base</strong> : <code>Prom hCMV</code> — <code>Kozak</code> — <code>NLS</code> — <strong><code>APOBEC1</code> (cytidine désaminase)</strong> — <strong><code>nCas9 (D10A)</code> humanisée</strong> — <strong><code>UGI</code> (inhibiteur uracile ADN glycosylase)</strong> — <code>NLS</code> (— optionnel <code>T2A-GFP</code> pour trier) — <code>PolyA</code>.<br><br><strong>4) Validation</strong> : dilution limite → clones → <strong>séquençage</strong> confirmant <code>TAG</code> sur les 2 allèles + <strong>Western Blot</strong> (disparition de R).",
+        mnemo: "« 5'-GATG[C]AGTTGTATTGTGTAG|TGG-3' : le G en +1 colle à U6, TGG = PAM, et le trio APOBEC1 + D10A + UGI change C en T ! »"
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 2. SYSTÈME DE NOTATION A–F & GESTION DE L'ÉTAT (localStorage)
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'mdg_m1_flashcards_progress_v1';
+    const THEME_KEY = 'mdg_m1_theme';
+
+    const GRADE_META = {
+      A: {
+        label: 'Complètement acquis',
+        short: 'Acquis',
+        badge: 'bg-emerald-500 text-white shadow-emerald-500/25',
+        soft: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+        bar: 'bg-emerald-500',
+        ring: 'ring-emerald-500/30',
+        range: '90% – 100% (aucune carte en F/E)'
+      },
+      B: {
+        label: 'Bien maîtrisé',
+        short: 'Solide',
+        badge: 'bg-teal-500 text-white shadow-teal-500/25',
+        soft: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
+        bar: 'bg-teal-500',
+        ring: 'ring-teal-500/30',
+        range: '75% – 89% (ou ≥90% avec lacune F/E)'
+      },
+      C: {
+        label: 'En voie de maîtrise',
+        short: 'Intermédiaire',
+        badge: 'bg-blue-500 text-white shadow-blue-500/25',
+        soft: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+        bar: 'bg-blue-500',
+        ring: 'ring-blue-500/30',
+        range: '55% – 74%'
+      },
+      D: {
+        label: 'Fragile / en cours',
+        short: 'En cours',
+        badge: 'bg-amber-500 text-white shadow-amber-500/25',
+        soft: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+        bar: 'bg-amber-500',
+        ring: 'ring-amber-500/30',
+        range: '35% – 54%'
+      },
+      E: {
+        label: 'Découverte',
+        short: 'Découverte',
+        badge: 'bg-orange-500 text-white shadow-orange-500/25',
+        soft: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800',
+        bar: 'bg-orange-500',
+        ring: 'ring-orange-500/30',
+        range: '15% – 34%'
+      },
+      F: {
+        label: 'Pas du tout acquis',
+        short: 'Non acquis',
+        badge: 'bg-rose-500 text-white shadow-rose-500/25',
+        soft: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+        bar: 'bg-rose-500',
+        ring: 'ring-rose-500/30',
+        range: '0% – 14%'
+      }
+    };
+
+    const CARD_GRADE_LABELS = {
+      0: { grade: 'F', desc: 'Pas du tout acquis' },
+      1: { grade: 'E', desc: 'Découverte (1re validation)' },
+      2: { grade: 'D', desc: "En cours d'acquisition" },
+      3: { grade: 'C', desc: 'Intermédiaire' },
+      4: { grade: 'B', desc: 'Solide — presque maîtrisé' },
+      5: { grade: 'A', desc: 'Complètement acquis !' }
+    };
+
+    // État global de l'application
+    let state = {
+      view: 'dashboard', // 'dashboard' | 'folder' | 'study' | 'summary'
+      selectedFolderId: null,
+      progress: loadProgress(),
+      theme: loadTheme(),
+      // Configuration du mode aléatoire
+      randomConfig: {
+        count: 20, // 10, 20, 30, 60
+        strategy: 'balanced', // 'balanced' | 'weak'
+        hideFolderOnFront: false,
+        selectedFolderIds: FOLDERS.map(f => f.id)
+      },
+      // Session d'étude active
+      session: null,
+      // Dernier récapitulatif de session
+      lastSummary: null,
+      // État UI auxiliaire
+      activeModal: null, // null | 'scale' | 'random' | 'backup'
+      confirmResetStep: false
+    };
+
+    function createEmptyCardProgress() {
+      return {
+        validations: 0,
+        streak: 0,
+        sessionsValidated: 0,
+        lastReviewed: null
+      };
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const result = {};
+        for (const card of FLASHCARDS) {
+          const item = parsed && parsed[card.id];
+          if (item && typeof item.validations === 'number') {
+            result[card.id] = {
+              validations: Math.max(0, Math.min(5, Math.round(item.validations))),
+              streak: Math.max(0, Math.round(item.streak || 0)),
+              sessionsValidated: Math.max(0, Math.round(item.sessionsValidated || 0)),
+              lastReviewed: item.lastReviewed || null
+            };
+          } else {
+            result[card.id] = createEmptyCardProgress();
+          }
+        }
+        return result;
+      } catch (e) {
+        console.error('Erreur chargement localStorage:', e);
+        const fallback = {};
+        FLASHCARDS.forEach(c => fallback[c.id] = createEmptyCardProgress());
+        return fallback;
+      }
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+      } catch (e) {
+        console.error('Erreur sauvegarde localStorage:', e);
+      }
+    }
+
+    function loadTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark' || saved === 'light') return saved;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch (e) {
+        return 'light';
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+      try {
+        localStorage.setItem(THEME_KEY, state.theme);
+      } catch (e) {}
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      render();
+    }
+
+    /**
+     * =========================================================================
+     * 3. CALCULS DE MAÎTRISE (CARTE, DOSSIER, COURS GLOBAL)
+     * =========================================================================
+     */
+    function getCardGradeInfo(cardId) {
+      const p = state.progress[cardId] || createEmptyCardProgress();
+      const val = Math.max(0, Math.min(5, p.validations));
+      return {
+        ...CARD_GRADE_LABELS[val],
+        validations: val,
+        streak: p.streak,
+        sessionsValidated: p.sessionsValidated,
+        meta: GRADE_META[CARD_GRADE_LABELS[val].grade]
+      };
+    }
+
+    function computeGroupStats(cards, progressMap = state.progress) {
+      const total = cards.length;
+      if (total === 0) {
+        return {
+          total: 0, pct: 0, grade: 'F', cappedAtB: false,
+          counts: { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 },
+          abCount: 0, cCount: 0, defCount: 0, feCount: 0
+        };
+      }
+      let sumRatio = 0;
+      const counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+      let hasForE = false;
+
+      for (const card of cards) {
+        const v = Math.max(0, Math.min(5, (progressMap[card.id]?.validations) || 0));
+        sumRatio += v / 5;
+        const g = CARD_GRADE_LABELS[v].grade;
+        counts[g]++;
+        if (g === 'F' || g === 'E') hasForE = true;
+      }
+
+      const pct = Math.round((sumRatio / total) * 100);
+      let grade = 'F';
+      let cappedAtB = false;
+
+      if (pct >= 90) {
+        if (hasForE) {
+          grade = 'B';
+          cappedAtB = true;
+        } else {
+          grade = 'A';
+        }
+      } else if (pct >= 75) {
+        grade = 'B';
+      } else if (pct >= 55) {
+        grade = 'C';
+      } else if (pct >= 35) {
+        grade = 'D';
+      } else if (pct >= 15) {
+        grade = 'E';
+      } else {
+        grade = 'F';
+      }
+
+      return {
+        total,
+        pct,
+        grade,
+        cappedAtB,
+        counts,
+        abCount: counts.A + counts.B,
+        cCount: counts.C,
+        defCount: counts.D + counts.E + counts.F,
+        feCount: counts.F + counts.E
+      };
+    }
+
+    function getFolderCards(folderId) {
+      return FLASHCARDS.filter(c => c.folderId === folderId);
+    }
+
+    function getFolderById(folderId) {
+      return FOLDERS.find(f => f.id === folderId);
+    }
+
+    function getFolderStats(folderId, progressMap = state.progress) {
+      return computeGroupStats(getFolderCards(folderId), progressMap);
+    }
+
+    function getGlobalStats(progressMap = state.progress) {
+      return computeGroupStats(FLASHCARDS, progressMap);
+    }
+
+    /**
+     * =========================================================================
+     * 4. ALGORITHMES DE SESSION (DOSSIER & MODE ALÉATOIRE STRATIFIÉ)
+     * =========================================================================
+     */
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildRandomDeck(config) {
+      const folderIds = config.selectedFolderIds.filter(id => FOLDERS.some(f => f.id === id));
+      if (folderIds.length === 0) return [];
+
+      // Prépare les pools de chaque dossier selon la stratégie
+      const pools = {};
+      let totalAvailable = 0;
+      for (const fId of folderIds) {
+        let cards = getFolderCards(fId);
+        if (config.strategy === 'weak') {
+          // Trie par validations croissantes (F, E, D en premier), avec mélange aléatoire à égalité
+          cards = shuffleArray(cards).sort((a, b) => {
+            const va = state.progress[a.id].validations;
+            const vb = state.progress[b.id].validations;
+            return va - vb;
+          });
+        } else {
+          cards = shuffleArray(cards);
+        }
+        pools[fId] = cards;
+        totalAvailable += cards.length;
+      }
+
+      const targetCount = Math.min(config.count, totalAvailable);
+      const picked = [];
+      const order = shuffleArray(folderIds);
+
+      // Échantillonnage stratifié en round-robin pour garantir une couverture homogène de tous les dossiers
+      let round = 0;
+      while (picked.length < targetCount) {
+        let addedInRound = false;
+        const roundOrder = config.strategy === 'weak'
+          ? [...order].sort((fA, fB) => {
+              const nextA = pools[fA][round] ? state.progress[pools[fA][round].id].validations : 99;
+              const nextB = pools[fB][round] ? state.progress[pools[fB][round].id].validations : 99;
+              return nextA - nextB;
+            })
+          : shuffleArray(order);
+
+        for (const fId of roundOrder) {
+          if (picked.length >= targetCount) break;
+          if (pools[fId][round]) {
+            picked.push(pools[fId][round]);
+            addedInRound = true;
+          }
+        }
+        if (!addedInRound) break;
+        round++;
+      }
+
+      return shuffleArray(picked);
+    }
+
+    function snapshotFolderGrades(folderIds) {
+      const snap = {};
+      for (const fId of folderIds) {
+        const s = getFolderStats(fId);
+        snap[fId] = { grade: s.grade, pct: s.pct };
+      }
+      return snap;
+    }
+
+    function startSession({ title, subtitle, mode, folderId = null, cards, hideFolderOnFront = false, replayParams = null }) {
+      if (!cards || cards.length === 0) {
+        showToast('Aucune carte disponible pour cette sélection.', 'amber');
+        return;
+      }
+
+      const involvedFolderIds = [...new Set(cards.map(c => c.folderId))];
+      const initialValidations = {};
+      cards.forEach(c => {
+        initialValidations[c.id] = state.progress[c.id].validations;
+      });
+
+      state.session = {
+        title,
+        subtitle,
+        mode, // 'folder' | 'random' | 'single'
+        folderId,
+        hideFolderOnFront,
+        replayParams,
+        queue: cards.map(c => c.id),
+        totalUniqueCards: cards.length,
+        completedUniqueIds: new Set(),
+        validatedInSessionIds: new Set(), // Règle anti-validation unique : max +1 par session
+        initialValidations,
+        beforeFolderStats: snapshotFolderGrades(involvedFolderIds),
+        involvedFolderIds,
+        isFlipped: false,
+        showHint: false,
+        startedAt: Date.now(),
+        stats: {
+          validatedClicks: 0,
+          hesitantClicks: 0,
+          againClicks: 0,
+          requeuedCards: new Set()
+        }
+      };
+
+      state.activeModal = null;
+      state.view = 'study';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startFolderSession(folderId, onlyNonA = false) {
+      const folder = getFolderById(folderId);
+      let cards = getFolderCards(folderId);
+      if (onlyNonA) {
+        cards = cards.filter(c => state.progress[c.id].validations < 5);
+      }
+      if (cards.length === 0) {
+        showToast('Toutes les cartes de ce dossier sont déjà au niveau A !', 'emerald');
+        return;
+      }
+      startSession({
+        title: `${folder.num} — ${folder.title}`,
+        subtitle: onlyNonA ? 'Cartes non encore au niveau A' : 'Toutes les cartes du dossier',
+        mode: 'folder',
+        folderId,
+        cards: shuffleArray(cards),
+        hideFolderOnFront: false,
+        replayParams: { type: 'folder', folderId, onlyNonA }
+      });
+    }
+
+    function startSingleCardSession(folderId, cardId) {
+      const folder = getFolderById(folderId);
+      const folderCards = getFolderCards(folderId);
+      const target = folderCards.find(c => c.id === cardId);
+      if (!target) return;
+      startSession({
+        title: `${folder.num} — Révision ciblée`,
+        subtitle: `Carte #${cardId}`,
+        mode: 'single',
+        folderId,
+        cards: [target],
+        hideFolderOnFront: false,
+        replayParams: { type: 'single', folderId, cardId }
+      });
+    }
+
+    function startRandomSession() {
+      const deck = buildRandomDeck(state.randomConfig);
+      if (deck.length === 0) {
+        showToast('Sélectionne au moins un chapitre pour lancer le mode aléatoire.', 'rose');
+        return;
+      }
+      const stratLabel = state.randomConfig.strategy === 'weak'
+        ? 'Priorité aux lacunes (F/E/D)'
+        : 'Mix équilibré multi-chapitres';
+
+      startSession({
+        title: 'Mode Aléatoire Multi-Chapitres',
+        subtitle: `${deck.length} cartes • ${stratLabel}`,
+        mode: 'random',
+        folderId: null,
+        cards: deck,
+        hideFolderOnFront: state.randomConfig.hideFolderOnFront,
+        replayParams: { type: 'random', config: JSON.parse(JSON.stringify(state.randomConfig)) }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 5. LOGIQUE D'AUTO-ÉVALUATION MULTI-VALIDATIONS (1, 2, 3)
+     * =========================================================================
+     */
+    function flipCurrentCard() {
+      if (!state.session) return;
+      state.session.isFlipped = !state.session.isFlipped;
+      render();
+    }
+
+    function toggleHint() {
+      if (!state.session) return;
+      state.session.showHint = !state.session.showHint;
+      render();
+    }
+
+    function evaluateCurrentCard(rating) {
+      const s = state.session;
+      if (!s || s.queue.length === 0) return;
+
+      const cardId = s.queue[0];
+      const prog = state.progress[cardId];
+      const prevVal = prog.validations;
+      const alreadyEarnedPlusOne = s.validatedInSessionIds.has(cardId);
+      const nowIso = new Date().toISOString();
+
+      // Retire la carte du sommet de la file
+      s.queue.shift();
+
+      if (rating === 'again') {
+        // 1. À revoir : -2 niveaux (min 0), streak = 0, replacée plus loin dans la session
+        prog.validations = Math.max(0, prevVal - 2);
+        prog.streak = 0;
+        prog.lastReviewed = nowIso;
+        s.stats.againClicks++;
+        s.stats.requeuedCards.add(cardId);
+
+        // Réinsertion 2 à 3 cartes plus loin (ou en fin de file si moins de 2 cartes restent)
+        const insertIndex = Math.min(s.queue.length, s.queue.length >= 3 ? 3 : s.queue.length);
+        s.queue.splice(insertIndex, 0, cardId);
+
+        const newGrade = CARD_GRADE_LABELS[prog.validations].grade;
+        showToast(
+          `À revoir (${prog.validations}/5 → ${newGrade}) • Reprogrammée dans cette session`,
+          'rose'
+        );
+      } else if (rating === 'hesitant') {
+        // 2. Hésitant : plafonné à 2/5 (D)
+        // 0 -> 1, 1 -> 2 (si pas déjà +1), 2 -> 2, 3 -> 2, 4 -> 3, 5 -> 4
+        if (prevVal <= 1) {
+          if (!alreadyEarnedPlusOne) {
+            prog.validations = prevVal + 1;
+            s.validatedInSessionIds.add(cardId);
+          }
+        } else if (prevVal === 2) {
+          prog.validations = 2;
+        } else {
+          // 3, 4 ou 5 : redescend d'un cran (impossible de maintenir C/B/A en hésitant)
+          prog.validations = prevVal - 1;
+        }
+        prog.streak = 0;
+        prog.lastReviewed = nowIso;
+        s.stats.hesitantClicks++;
+        s.completedUniqueIds.add(cardId);
+
+        const newGrade = CARD_GRADE_LABELS[prog.validations].grade;
+        const detail = prog.validations >= 2 && prevVal >= 2
+          ? 'Plafond D / baisse sur hésitation'
+          : `Progression limitée (${prog.validations}/5 → ${newGrade})`;
+        showToast(`Hésitant (${prog.validations}/5 → ${newGrade}) • ${detail}`, 'amber');
+      } else if (rating === 'valid') {
+        // 3. Validé : +1 validation max par session (règle anti-validation unique)
+        s.stats.validatedClicks++;
+        s.completedUniqueIds.add(cardId);
+        prog.lastReviewed = nowIso;
+
+        if (alreadyEarnedPlusOne) {
+          const curGrade = CARD_GRADE_LABELS[prog.validations].grade;
+          showToast(
+            `Bien joué ! Plafond +1/session déjà atteint (${prog.validations}/5 → ${curGrade})`,
+            'blue'
+          );
+        } else {
+          if (prog.validations < 5) {
+            prog.validations = Math.min(5, prog.validations + 1);
+          }
+          prog.streak += 1;
+          prog.sessionsValidated += 1;
+          s.validatedInSessionIds.add(cardId);
+
+          const newGrade = CARD_GRADE_LABELS[prog.validations].grade;
+          const remaining = 5 - prog.validations;
+          if (remaining === 0) {
+            showToast(`Maîtrise complète atteinte ! (5/5 → A) • Série : ${prog.streak}`, 'emerald');
+          } else {
+            showToast(
+              `+1 validation (${prog.validations}/5 → ${newGrade}) • Encore ${remaining} session${remaining > 1 ? 's' : ''} pour atteindre A`,
+              'emerald'
+            );
+          }
+        }
+      }
+
+      saveProgress();
+
+      // Vérifie si la session est terminée
+      if (s.queue.length === 0) {
+        finishSession();
+      } else {
+        s.isFlipped = false;
+        s.showHint = false;
+        render();
+      }
+    }
+
+    function finishSession() {
+      const s = state.session;
+      const afterFolderStats = snapshotFolderGrades(s.involvedFolderIds);
+      const durationSec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
+
+      const folderChanges = s.involvedFolderIds.map(fId => {
+        const folder = getFolderById(fId);
+        return {
+          folder,
+          before: s.beforeFolderStats[fId],
+          after: afterFolderStats[fId]
+        };
+      });
+
+      state.lastSummary = {
+        title: s.title,
+        subtitle: s.subtitle,
+        mode: s.mode,
+        folderId: s.folderId,
+        replayParams: s.replayParams,
+        totalUniqueCards: s.totalUniqueCards,
+        durationSec,
+        stats: {
+          validatedClicks: s.stats.validatedClicks,
+          hesitantClicks: s.stats.hesitantClicks,
+          againClicks: s.stats.againClicks,
+          requeuedCount: s.stats.requeuedCards.size
+        },
+        folderChanges
+      };
+
+      state.session = null;
+      state.view = 'summary';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function replayLastSession() {
+      const p = state.lastSummary?.replayParams;
+      if (!p) {
+        goHome();
+        return;
+      }
+      if (p.type === 'folder') {
+        startFolderSession(p.folderId, p.onlyNonA);
+      } else if (p.type === 'single') {
+        startSingleCardSession(p.folderId, p.cardId);
+      } else if (p.type === 'random') {
+        state.randomConfig = JSON.parse(JSON.stringify(p.config));
+        startRandomSession();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. SAUVEGARDE JSON (EXPORT / IMPORT) & RÉINITIALISATION
+     * =========================================================================
+     */
+    function exportProgressJSON() {
+      const payload = {
+        app: 'Manipulation des Génomes — Master 1',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        progress: state.progress
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `manipulation-genomes-progression-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Sauvegarde JSON téléchargée !', 'emerald');
+    }
+
+    function copyProgressJSON() {
+      const payload = JSON.stringify({
+        app: 'Manipulation des Génomes — Master 1',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        progress: state.progress
+      }, null, 2);
+
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Progression JSON copiée dans le presse-papiers !', 'emerald');
+      } catch (err) {
+        showToast('Impossible de copier automatiquement. Utilise le bouton Télécharger.', 'amber');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function importProgressFromText(jsonText) {
+      try {
+        const parsed = JSON.parse(jsonText);
+        const source = parsed.progress ? parsed.progress : parsed;
+        if (!source || typeof source !== 'object') {
+          throw new Error('Format JSON invalide');
+        }
+        let importedCount = 0;
+        const nextProgress = {};
+        for (const card of FLASHCARDS) {
+          const item = source[card.id] || source[String(card.id)];
+          if (item && typeof item.validations === 'number') {
+            nextProgress[card.id] = {
+              validations: Math.max(0, Math.min(5, Math.round(item.validations))),
+              streak: Math.max(0, Math.round(item.streak || 0)),
+              sessionsValidated: Math.max(0, Math.round(item.sessionsValidated || 0)),
+              lastReviewed: item.lastReviewed || null
+            };
+            importedCount++;
+          } else {
+            nextProgress[card.id] = createEmptyCardProgress();
+          }
+        }
+        if (importedCount === 0) {
+          throw new Error('Aucune donnée de flashcard trouvée');
+        }
+        state.progress = nextProgress;
+        saveProgress();
+        state.activeModal = null;
+        showToast(`Progression restaurée (${importedCount} cartes importées) !`, 'emerald');
+        render();
+      } catch (e) {
+        showToast('Fichier ou texte JSON invalide. Vérifie le format.', 'rose');
+      }
+    }
+
+    function handleFileImport(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        importProgressFromText(e.target.result);
+      };
+      reader.readAsText(file);
+    }
+
+    function executeFullReset() {
+      const fresh = {};
+      FLASHCARDS.forEach(c => fresh[c.id] = createEmptyCardProgress());
+      state.progress = fresh;
+      saveProgress();
+      state.confirmResetStep = false;
+      state.activeModal = null;
+      state.session = null;
+      state.view = 'dashboard';
+      showToast('Toute la progression a été réinitialisée à F (0/5).', 'amber');
+      render();
+    }
+
+    /**
+     * =========================================================================
+     * 7. NAVIGATION & TOASTS
+     * =========================================================================
+     */
+    function goHome() {
+      state.view = 'dashboard';
+      state.selectedFolderId = null;
+      state.session = null;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openFolder(folderId) {
+      state.selectedFolderId = folderId;
+      state.view = 'folder';
+      state.session = null;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModal(modalName) {
+      state.activeModal = modalName;
+      state.confirmResetStep = false;
+      renderModals();
+    }
+
+    function closeModal() {
+      state.activeModal = null;
+      state.confirmResetStep = false;
+      renderModals();
+    }
+
+    let toastTimer = null;
+    function showToast(message, tone = 'indigo') {
+      const root = document.getElementById('toast-root');
+      if (!root) return;
+      const styles = {
+        emerald: 'bg-emerald-600 text-white border-emerald-500',
+        amber: 'bg-amber-600 text-white border-amber-500',
+        rose: 'bg-rose-600 text-white border-rose-500',
+        blue: 'bg-blue-600 text-white border-blue-500',
+        indigo: 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-700'
+      };
+      root.innerHTML = `
+        <div class="animate-toast pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-sm font-semibold text-center ${styles[tone] || styles.indigo}">
+          ${message}
+        </div>
+      `;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        if (root) root.innerHTML = '';
+      }, 3200);
+    }
+
+    function formatDuration(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      if (m === 0) return `${s} s`;
+      return `${m} min ${s < 10 ? '0' : ''}${s} s`;
+    }
+
+    /**
+     * =========================================================================
+     * 8. ICÔNES SVG INLINE
+     * =========================================================================
+     */
+    const ICONS = {
+      dna: `<svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3c0 4 6 5 6 9s-6 5-6 9M15 3c0 4-6 5-6 9s6 5 6 9M9.5 6h5M9.5 18h5M8 12h8"/></svg>`,
+      shuffle: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
+      scale: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+      save: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>`,
+      moon: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>`,
+      sun: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`,
+      arrowLeft: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>`,
+      play: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+      bulb: `<svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>`,
+      help: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+      flip: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`,
+      close: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`,
+      folder: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>`,
+      flame: `<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>`,
+      check: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`,
+      warning: `<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`
+    };
+
+    /**
+     * =========================================================================
+     * 9. COMPOSANTS DE RENDU (HEADER, DASHBOARD, DOSSIER, ÉTUDE, RÉCAP, MODALES)
+     * =========================================================================
+     */
+    function renderHeader() {
+      const g = getGlobalStats();
+      const gm = GRADE_META[g.grade];
+
+      return `
+        <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+              <!-- Titre + Note globale -->
+              <div class="flex items-center justify-between gap-3">
+                <button onclick="goHome()" class="flex items-center gap-3 text-left group focus:outline-none">
+                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                    ${ICONS.dna}
+                  </div>
+                  <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                      Manipulation des Génomes <span class="text-indigo-600 dark:text-indigo-400 font-bold">— Master 1</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span><strong>${g.counts.A}</strong> / ${g.total} cartes maîtrisées (A)</span>
+                      <span class="opacity-40">•</span>
+                      <span>Maîtrise globale : <strong>${g.pct}%</strong></span>
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Badge Note Globale compact mobile + toggle thème mobile -->
+                <div class="flex items-center gap-2 lg:hidden">
+                  <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${gm.soft}" title="Note globale du cours">
+                    <span class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Cours</span>
+                    <span class="w-7 h-7 rounded-lg flex items-center justify-center text-sm font-extrabold shadow-sm ${gm.badge}">${g.grade}</span>
+                  </div>
+                  <button onclick="toggleTheme()" aria-label="Changer de thème" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                    ${state.theme === 'dark' ? ICONS.sun : ICONS.moon}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Actions principales -->
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Badge Note Globale desktop -->
+                <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-2xl border ${gm.soft} mr-1" title="${gm.label} (${g.pct}%)">
+                  <div class="text-right leading-tight">
+                    <div class="text-[10px] uppercase tracking-wider font-bold opacity-75">Note Globale</div>
+                    <div class="text-xs font-semibold">${gm.short} • ${g.pct}%</div>
+                  </div>
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg font-extrabold shadow-md ${gm.badge}">
+                    ${g.grade}
+                  </div>
+                </div>
+
+                <button onclick="openModal('random')" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition active:scale-[0.98]">
+                  ${ICONS.shuffle}
+                  <span>Mode Aléatoire Multi-Chapitres</span>
+                </button>
+
+                <button onclick="openModal('scale')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition">
+                  ${ICONS.scale}
+                  <span>Barème A–F</span>
+                </button>
+
+                <button onclick="openModal('backup')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition">
+                  ${ICONS.save}
+                  <span class="hidden sm:inline">Sauvegarder / Reset</span>
+                  <span class="sm:hidden">JSON</span>
+                </button>
+
+                <button onclick="toggleTheme()" aria-label="Changer de thème" class="hidden lg:inline-flex items-center justify-center p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+                  ${state.theme === 'dark' ? ICONS.sun : ICONS.moon}
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderDashboard() {
+      const g = getGlobalStats();
+      const gm = GRADE_META[g.grade];
+
+      const folderCardsHtml = FOLDERS.map(folder => {
+        const stats = getFolderStats(folder.id);
+        const meta = GRADE_META[stats.grade];
+        const isExam = folder.id === 'exam';
+
+        return `
+          <div onclick="openFolder('${folder.id}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFolder('${folder.id}')}"
+            class="group cursor-pointer rounded-2xl bg-white dark:bg-slate-900 border ${isExam ? 'border-amber-300/80 dark:border-amber-700/70' : 'border-slate-200/90 dark:border-slate-800'} p-5 shadow-sm hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col justify-between">
+            <div>
+              <!-- Ligne haute : Numéro + Grand badge A–F -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${isExam ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300'} mb-2">
+                    ${ICONS.folder}
+                    <span>${folder.num}</span>
+                  </div>
+                  <h3 class="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-snug">
+                    ${folder.title}
+                  </h3>
+                </div>
+
+                <!-- Grand badge niveau A–F -->
+                <div class="shrink-0 flex flex-col items-center">
+                  <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-extrabold shadow-md ${meta.badge} ring-4 ${meta.ring}">
+                    ${stats.grade}
+                  </div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider mt-1.5 text-slate-500 dark:text-slate-400">${meta.short}</span>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-2.5 line-clamp-2 leading-relaxed">
+                ${folder.shortDesc}
+              </p>
+
+              ${stats.cappedAtB ? `
+                <div class="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 rounded-xl px-2.5 py-1.5">
+                  ${ICONS.warning}
+                  <span>Plafonné à B : ${stats.feCount} carte${stats.feCount > 1 ? 's' : ''} encore en F/E</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Bas de carte : Barre progression + répartition -->
+            <div class="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-600 dark:text-slate-300">${stats.total} cartes</span>
+                <span class="font-bold text-slate-800 dark:text-slate-100">${stats.pct}% maîtrisé</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${meta.bar} transition-all duration-500" style="width: ${stats.pct}%"></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-2.5 text-[11px] font-medium">
+                <span class="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  A/B : <strong>${stats.abCount}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400">
+                  <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                  C : <strong>${stats.cCount}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  D/E/F : <strong>${stats.defCount}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex-1">
+          <!-- Bandeau récapitulatif global -->
+          <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm mb-7">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div class="flex items-center gap-4">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-lg ${gm.badge} ring-4 ${gm.ring}">
+                  <span class="text-3xl sm:text-4xl font-black leading-none">${g.grade}</span>
+                  <span class="text-[10px] font-bold uppercase tracking-wider opacity-90 mt-0.5">${g.pct}%</span>
+                </div>
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Progression globale • 10 Dossiers • 60 Flashcards</div>
+                  <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">${gm.label}</h2>
+                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Chaque notion exige <strong>5 validations sur 5 sessions distinctes</strong> (plafond +1/session) pour atteindre le niveau <strong>A</strong>.
+                  </p>
+                  ${g.cappedAtB ? `
+                    <p class="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                      ⚠️ Note globale plafonnée à B tant qu'il reste ${g.feCount} carte${g.feCount > 1 ? 's' : ''} en F ou E.
+                    </p>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Distribution globale A→F -->
+              <div class="grid grid-cols-6 gap-1.5 sm:gap-2 shrink-0">
+                ${['A','B','C','D','E','F'].map(letter => `
+                  <div class="flex flex-col items-center px-2.5 py-2 rounded-xl border ${GRADE_META[letter].soft}">
+                    <span class="text-xs font-extrabold">${letter}</span>
+                    <span class="text-base sm:text-lg font-black leading-tight mt-0.5">${g.counts[letter]}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Barre globale segmentée -->
+            <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex mt-5">
+              ${['A','B','C','D','E','F'].map(letter => {
+                const w = (g.counts[letter] / g.total) * 100;
+                return w > 0 ? `<div class="${GRADE_META[letter].bar} h-full transition-all duration-500" style="width:${w}%" title="${letter} : ${g.counts[letter]} cartes"></div>` : '';
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- En-tête de section Dossiers -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Dossiers par chapitre</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Clique sur un dossier pour lancer une révision ciblée ou consulter le détail des cartes.</p>
+          </div>
+
+          <!-- Grille des 10 dossiers -->
+          <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            ${folderCardsHtml}
+          </section>
+        </main>
+      `;
+    }
+
+    function renderFolderView() {
+      const folder = getFolderById(state.selectedFolderId);
+      if (!folder) return renderDashboard();
+
+      const cards = getFolderCards(folder.id);
+      const stats = getFolderStats(folder.id);
+      const meta = GRADE_META[stats.grade];
+      const nonACards = cards.filter(c => state.progress[c.id].validations < 5);
+
+      const cardRowsHtml = cards.map((card, idx) => {
+        const info = getCardGradeInfo(card.id);
+        const segments = [1, 2, 3, 4, 5].map(step => `
+          <span class="h-1.5 flex-1 rounded-full ${step <= info.validations ? info.meta.bar : 'bg-slate-200 dark:bg-slate-700'}"></span>
+        `).join('');
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+            <div class="flex items-start gap-3.5 min-w-0 flex-1">
+              <!-- Badge individuel A–F -->
+              <div class="w-11 h-11 rounded-xl flex items-center justify-center text-lg font-extrabold shrink-0 shadow-sm ${info.meta.badge}">
+                ${info.grade}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                  <span class="font-bold text-slate-400 dark:text-slate-500">#${card.id}</span>
+                  <span class="font-semibold px-2 py-0.5 rounded-full border ${info.meta.soft}">${info.desc}</span>
+                  ${info.streak > 0 ? `
+                    <span class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                      ${ICONS.flame} Série ${info.streak}
+                    </span>
+                  ` : ''}
+                </div>
+                <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">
+                  ${card.front}
+                </h4>
+                <!-- Compteur x / 5 -->
+                <div class="mt-2.5 flex items-center gap-3 max-w-xs">
+                  <div class="flex gap-1 flex-1">${segments}</div>
+                  <span class="text-xs font-bold font-mono text-slate-600 dark:text-slate-300 shrink-0">${info.validations} / 5</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end shrink-0">
+              <button onclick="startSingleCardSession('${folder.id}', ${card.id})" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition">
+                ${ICONS.play}
+                <span>Réviser</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <main class="max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex-1">
+          <!-- Bouton Retour -->
+          <button onclick="goHome()" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 mb-5 transition">
+            ${ICONS.arrowLeft}
+            <span>Retour aux 10 dossiers</span>
+          </button>
+
+          <!-- Carte en-tête du dossier -->
+          <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm mb-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div class="flex items-start sm:items-center gap-4">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-lg ${meta.badge} ring-4 ${meta.ring}">
+                  <span class="text-3xl sm:text-4xl font-black leading-none">${stats.grade}</span>
+                  <span class="text-[10px] font-bold uppercase opacity-90 mt-0.5">${stats.pct}%</span>
+                </div>
+                <div>
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 mb-1.5">${folder.num}</span>
+                  <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">${folder.title}</h2>
+                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">${folder.shortDesc}</p>
+                </div>
+              </div>
+
+              <!-- Boutons d'action session -->
+              <div class="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                <button onclick="startFolderSession('${folder.id}', false)" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-md shadow-indigo-500/20 transition active:scale-[0.98]">
+                  ${ICONS.play}
+                  <span>Tout réviser (${stats.total})</span>
+                </button>
+                <button onclick="startFolderSession('${folder.id}', true)" ${nonACards.length === 0 ? 'disabled' : ''} class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-sm font-bold transition ${nonACards.length === 0 ? 'border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60' : 'border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'}">
+                  <span>Cartes non-A (${nonACards.length})</span>
+                </button>
+              </div>
+            </div>
+
+            ${stats.cappedAtB ? `
+              <div class="mt-4 flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-2xl px-4 py-3">
+                ${ICONS.warning}
+                <span><strong>Condition d'homogénéité :</strong> la moyenne est de ${stats.pct}% (≥ 90%), mais ce dossier reste plafonné au niveau <strong>B</strong> tant qu'il reste ${stats.feCount} carte${stats.feCount > 1 ? 's' : ''} en niveau F ou E.</span>
+              </div>
+            ` : ''}
+
+            <div class="mt-5">
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${meta.bar} transition-all duration-500" style="width: ${stats.pct}%"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 mt-3 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                ${['A','B','C','D','E','F'].map(l => `
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full ${GRADE_META[l].bar}"></span>
+                    ${l} : <strong class="text-slate-900 dark:text-white">${stats.counts[l]}</strong>
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Liste des cartes du dossier -->
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cartes du dossier (${cards.length})</h3>
+          </div>
+          <div class="space-y-3">
+            ${cardRowsHtml}
+          </div>
+        </main>
+      `;
+    }
+
+    function renderStudyView() {
+      const s = state.session;
+      if (!s || s.queue.length === 0) return renderDashboard();
+
+      const cardId = s.queue[0];
+      const card = FLASHCARDS.find(c => c.id === cardId);
+      const folder = getFolderById(card.folderId);
+      const info = getCardGradeInfo(cardId);
+      const alreadyValidated = s.validatedInSessionIds.has(cardId);
+      const isRequeued = s.stats.requeuedCards.has(cardId);
+
+      const doneCount = s.completedUniqueIds.size;
+      const progressPct = Math.round((doneCount / s.totalUniqueCards) * 100);
+      const segments = [1, 2, 3, 4, 5].map(step => `
+        <span class="h-1.5 w-4 sm:w-5 rounded-full ${step <= info.validations ? info.meta.bar : 'bg-slate-200 dark:bg-slate-700'}"></span>
+      `).join('');
+
+      const backTarget = s.folderId ? `openFolder('${s.folderId}')` : `goHome()`;
+      const backLabel = s.folderId ? 'Quitter vers le dossier' : 'Quitter vers le tableau de bord';
+
+      return `
+        <main class="max-w-3xl mx-auto w-full px-4 sm:px-6 py-5 sm:py-7 flex-1 flex flex-col">
+          <!-- Barre supérieure de session -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <button onclick="${backTarget}" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+              ${ICONS.arrowLeft}
+              <span>${backLabel}</span>
+            </button>
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-right">
+              <span class="font-bold text-slate-800 dark:text-slate-200">${s.title}</span>
+              <span class="mx-1.5 opacity-40">•</span>
+              <span>Restantes : <strong>${s.queue.length}</strong></span>
+            </div>
+          </div>
+
+          <!-- Barre de progression session -->
+          <div class="mb-5">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-medium text-slate-500 dark:text-slate-400">${s.subtitle}</span>
+              <span class="font-bold text-indigo-600 dark:text-indigo-400">${doneCount} / ${s.totalUniqueCards} validées (${progressPct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+          </div>
+
+          <!-- Carte 3D interactive -->
+          <div class="perspective-1200 w-full my-auto">
+            <div class="flip-card-inner ${s.isFlipped ? 'is-flipped' : ''}" id="flashcard-3d">
+
+              <!-- RECTO -->
+              <div onclick="flipCurrentCard()" class="flip-face cursor-pointer rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/30 p-6 sm:p-8 flex flex-col justify-between min-h-[340px] sm:min-h-[380px] select-none hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors">
+                <!-- En-tête recto -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    ${s.hideFolderOnFront ? `
+                      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        Mode Examen • Chapitre masqué
+                      </span>
+                    ` : `
+                      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                        ${folder.num} — ${folder.title}
+                      </span>
+                    `}
+                    ${isRequeued ? `
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                        Reprise (À revoir)
+                      </span>
+                    ` : ''}
+                  </div>
+
+                  <!-- Niveau individuel actuel -->
+                  <div class="flex items-center gap-2">
+                    <div class="flex flex-col items-end">
+                      <span class="text-[11px] font-bold font-mono text-slate-500 dark:text-slate-400">${info.validations}/5</span>
+                      <div class="flex gap-0.5 mt-0.5">${segments}</div>
+                    </div>
+                    <span class="w-9 h-9 rounded-xl flex items-center justify-center text-base font-extrabold shadow-sm ${info.meta.badge}">
+                      ${info.grade}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Question centrale -->
+                <div class="py-8 sm:py-10 text-center">
+                  <div class="text-xs font-bold uppercase tracking-widest text-indigo-500 dark:text-indigo-400 mb-3">
+                    Question • Carte #${card.id}
+                  </div>
+                  <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug max-w-2xl mx-auto">
+                    ${card.front}
+                  </h2>
+
+                  <!-- Bloc Indice dépliable (stopPropagation pour ne pas retourner la carte) -->
+                  <div class="mt-6" onclick="event.stopPropagation()">
+                    ${s.showHint ? `
+                      <div class="inline-block text-left max-w-xl w-full rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-4 py-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+                        <div class="font-bold flex items-center gap-1.5 mb-1">
+                          ${ICONS.help}
+                          <span>Indice</span>
+                        </div>
+                        <p class="leading-relaxed">${card.hint}</p>
+                      </div>
+                    ` : `
+                      <button onclick="toggleHint()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-bold transition">
+                        ${ICONS.help}
+                        <span>Afficher un indice (H)</span>
+                      </button>
+                    `}
+                  </div>
+                </div>
+
+                <!-- Pied recto -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center text-xs font-semibold text-slate-400 dark:text-slate-500 gap-2">
+                  ${ICONS.flip}
+                  <span>Clique sur la carte ou appuie sur <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">Espace</kbd> pour voir la réponse</span>
+                </div>
+              </div>
+
+              <!-- VERSO -->
+              <div class="flip-face flip-back rounded-3xl bg-white dark:bg-slate-900 border-2 border-indigo-200 dark:border-indigo-800/80 shadow-xl shadow-indigo-500/10 dark:shadow-black/40 p-6 sm:p-8 flex flex-col justify-between min-h-[340px] sm:min-h-[380px]">
+                <div>
+                  <!-- En-tête verso (affiche toujours le chapitre, même en mode examen) -->
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                      ${folder.num} — ${folder.title}
+                    </span>
+                    <button onclick="flipCurrentCard()" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition">
+                      ${ICONS.flip}
+                      <span>Voir la question</span>
+                    </button>
+                  </div>
+
+                  <!-- Rappel question compact -->
+                  <div class="mt-3 text-xs font-bold text-slate-400 dark:text-slate-500">
+                    ${card.front}
+                  </div>
+
+                  <!-- Réponse structurée -->
+                  <div class="bio-answer mt-3 text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed">
+                    ${card.back}
+                  </div>
+                </div>
+
+                <!-- Moyen mnémotechnique -->
+                <div class="mt-6 rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950/60 dark:to-yellow-950/40 border border-amber-200/90 dark:border-amber-800/70 p-4 flex items-start gap-3">
+                  <div class="text-amber-600 dark:text-amber-400 mt-0.5">
+                    ${ICONS.bulb}
+                  </div>
+                  <div class="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+                    <div class="font-extrabold uppercase tracking-wider text-[10px] text-amber-700 dark:text-amber-400 mb-0.5">Moyen mnémotechnique</div>
+                    <p class="font-medium leading-relaxed">${card.mnemo}</p>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Zone d'auto-évaluation (visible quand retournée, sinon bouton Retourner) -->
+          <div class="mt-5">
+            ${!s.isFlipped ? `
+              <button onclick="flipCurrentCard()" class="w-full py-4 rounded-2xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-bold text-sm sm:text-base shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2">
+                ${ICONS.flip}
+                <span>Retourner la carte (Espace)</span>
+              </button>
+            ` : `
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+                  <span class="font-semibold">Évalue ta maîtrise réelle de cette notion :</span>
+                  ${alreadyValidated ? `<span class="text-blue-600 dark:text-blue-400 font-bold">Plafond +1/session déjà atteint</span>` : ''}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                  <!-- 1 : À revoir -->
+                  <button onclick="evaluateCurrentCard('again')" class="group p-3.5 rounded-2xl border-2 border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-500 hover:border-rose-500 hover:text-white dark:hover:bg-rose-600 text-rose-800 dark:text-rose-200 transition text-left sm:text-center active:scale-[0.98]">
+                    <div class="flex sm:flex-col items-center justify-between sm:justify-center gap-1">
+                      <span class="font-extrabold text-sm sm:text-base">À revoir</span>
+                      <span class="text-[11px] font-semibold opacity-80">-2 niveaux • Revoir ici</span>
+                    </div>
+                    <div class="hidden sm:inline-block mt-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 group-hover:bg-white/20">Touche 1</div>
+                  </button>
+
+                  <!-- 2 : Hésitant -->
+                  <button onclick="evaluateCurrentCard('hesitant')" class="group p-3.5 rounded-2xl border-2 border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-500 hover:border-amber-500 hover:text-white dark:hover:bg-amber-600 text-amber-900 dark:text-amber-200 transition text-left sm:text-center active:scale-[0.98]">
+                    <div class="flex sm:flex-col items-center justify-between sm:justify-center gap-1">
+                      <span class="font-extrabold text-sm sm:text-base">Hésitant</span>
+                      <span class="text-[11px] font-semibold opacity-80">Plafonné à D (2/5)</span>
+                    </div>
+                    <div class="hidden sm:inline-block mt-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 group-hover:bg-white/20">Touche 2</div>
+                  </button>
+
+                  <!-- 3 : Validé -->
+                  <button onclick="evaluateCurrentCard('valid')" class="group p-3.5 rounded-2xl border-2 border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white dark:hover:bg-emerald-600 text-emerald-800 dark:text-emerald-200 transition text-left sm:text-center active:scale-[0.98]">
+                    <div class="flex sm:flex-col items-center justify-between sm:justify-center gap-1">
+                      <span class="font-extrabold text-sm sm:text-base">Validé ✓</span>
+                      <span class="text-[11px] font-semibold opacity-80">${alreadyValidated ? 'Déjà +1 cette session' : (info.validations < 5 ? '+1 validation (max 5)' : 'Maintien niveau A (5/5)')}</span>
+                    </div>
+                    <div class="hidden sm:inline-block mt-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 group-hover:bg-white/20">Touche 3</div>
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        </main>
+      `;
+    }
+
+    function renderSummaryView() {
+      const sum = state.lastSummary;
+      if (!sum) return renderDashboard();
+
+      const changesHtml = sum.folderChanges.map(item => {
+        const bMeta = GRADE_META[item.before.grade];
+        const aMeta = GRADE_META[item.after.grade];
+        const delta = item.after.pct - item.before.pct;
+        const deltaText = delta > 0 ? `+${delta}%` : `${delta}%`;
+        const deltaColor = delta > 0
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : (delta < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400');
+
+        return `
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${item.folder.num}</div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white truncate">${item.folder.title}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-extrabold ${bMeta.badge} opacity-80">${item.before.grade}</span>
+              <span class="text-slate-400 font-bold">→</span>
+              <span class="w-9 h-9 rounded-xl flex items-center justify-center text-base font-extrabold shadow-sm ${aMeta.badge}">${item.after.grade}</span>
+              <div class="text-right w-14">
+                <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${item.after.pct}%</div>
+                <div class="text-[11px] font-bold ${deltaColor}">${deltaText}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <main class="max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 flex-1">
+          <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-lg">
+            <div class="text-center">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4">
+                ${ICONS.check}
+              </div>
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Session terminée • ${formatDuration(sum.durationSec)}</span>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">${sum.title}</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">${sum.totalUniqueCards} carte${sum.totalUniqueCards > 1 ? 's' : ''} travaillée${sum.totalUniqueCards > 1 ? 's' : ''}</p>
+            </div>
+
+            <!-- Compteurs de la session -->
+            <div class="grid grid-cols-3 gap-3 mt-6">
+              <div class="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 p-3.5 text-center">
+                <div class="text-2xl font-black text-emerald-700 dark:text-emerald-300">${sum.stats.validatedClicks}</div>
+                <div class="text-xs font-bold text-emerald-800/80 dark:text-emerald-400 mt-0.5">Validées</div>
+              </div>
+              <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 p-3.5 text-center">
+                <div class="text-2xl font-black text-amber-700 dark:text-amber-300">${sum.stats.hesitantClicks}</div>
+                <div class="text-xs font-bold text-amber-800/80 dark:text-amber-400 mt-0.5">Hésitantes</div>
+              </div>
+              <div class="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-3.5 text-center">
+                <div class="text-2xl font-black text-rose-700 dark:text-rose-300">${sum.stats.againClicks}</div>
+                <div class="text-xs font-bold text-rose-800/80 dark:text-rose-400 mt-0.5">Reprises (À revoir)</div>
+              </div>
+            </div>
+
+            <!-- Évolution des dossiers impactés -->
+            <div class="mt-7">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                Évolution des niveaux par dossier
+              </h3>
+              <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                ${changesHtml}
+              </div>
+            </div>
+
+            <!-- Boutons d'actions fin de session -->
+            <div class="mt-7 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-3">
+              <button onclick="replayLastSession()" class="flex-1 py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-md shadow-indigo-500/20 transition">
+                Relancer une session similaire
+              </button>
+              ${sum.folderId ? `
+                <button onclick="openFolder('${sum.folderId}')" class="py-3.5 px-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-sm transition">
+                  Retour au dossier
+                </button>
+              ` : ''}
+              <button onclick="goHome()" class="py-3.5 px-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-sm transition">
+                Tableau de bord
+              </button>
+            </div>
+          </section>
+        </main>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 10. MODALES (BARÈME A–F, MODE ALÉATOIRE, SAUVEGARDE/RESET)
+     * =========================================================================
+     */
+    function renderModals() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+
+      if (!state.activeModal) {
+        root.innerHTML = '';
+        return;
+      }
+
+      let content = '';
+
+      if (state.activeModal === 'scale') {
+        content = `
+          <div class="p-6 sm:p-7 max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Barème de maîtrise A–F (Multi-validations)</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Une notion n'est jamais acquise en une seule fois.</p>
+              </div>
+              <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">${ICONS.close}</button>
+            </div>
+
+            <!-- Règle par carte -->
+            <div class="mt-5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2.5">1. Progression individuelle d'une carte (0 à 5 validations)</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${[0,1,2,3,4,5].map(v => {
+                  const g = CARD_GRADE_LABELS[v];
+                  const m = GRADE_META[g.grade];
+                  return `
+                    <div class="flex items-center gap-3 p-2.5 rounded-xl border ${m.soft}">
+                      <span class="w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-sm shrink-0 ${m.badge}">${g.grade}</span>
+                      <div class="text-xs">
+                        <div class="font-bold">${v} / 5 validation${v > 1 ? 's' : ''}</div>
+                        <div class="opacity-85">${g.desc}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Règles d'évaluation -->
+            <div class="mt-5 space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">2. Effet des 3 boutons d'évaluation</h4>
+              <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900">
+                <strong class="text-rose-700 dark:text-rose-300">À revoir (1) :</strong> redescend de <strong>2 niveaux</strong> (min 0), série remise à 0, et la carte est <strong>automatiquement réintégrée</strong> plus loin dans la session en cours.
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900">
+                <strong class="text-amber-800 dark:text-amber-300">Hésitant (2) :</strong> plafonné à <strong>D (2/5)</strong> — impossible d'atteindre C, B ou A en hésitant (si la carte était en C/B/A, elle redescend d'un cran).
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900">
+                <strong class="text-emerald-800 dark:text-emerald-300">Validé (3) :</strong> ajoute <strong>+1 validation</strong> (max 5). <strong>Règle anti-validation unique :</strong> une carte ne peut gagner qu'<strong>au maximum +1 point par session</strong>. Passer de F à A impose donc <strong>5 sessions distinctes réussies</strong> !
+              </div>
+            </div>
+
+            <!-- Barème dossier -->
+            <div class="mt-5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">3. Calcul du niveau d'un dossier (et du cours)</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-400 mb-2.5">
+                Moyenne de maîtrise = <code>moyenne(validations / 5) × 100</code>.
+              </p>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                ${['A','B','C','D','E','F'].map(l => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg flex items-center justify-center font-extrabold shrink-0 ${GRADE_META[l].badge}">${l}</span>
+                    <span class="font-medium text-slate-700 dark:text-slate-200 leading-tight">${GRADE_META[l].range}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <p class="text-xs text-amber-700 dark:text-amber-400 font-semibold mt-3">
+                ⚠️ Condition d'homogénéité pour le niveau A : il faut ≥ 90% ET aucune carte du dossier en F ou E (sinon plafonné à B).
+              </p>
+            </div>
+          </div>
+        `;
+      } else if (state.activeModal === 'random') {
+        const cfg = state.randomConfig;
+        const maxCards = cfg.selectedFolderIds.reduce((acc, fId) => acc + getFolderCards(fId).length, 0);
+        const effectiveCount = Math.min(cfg.count, maxCards);
+
+        content = `
+          <div class="p-6 sm:p-7 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  ${ICONS.shuffle}
+                </div>
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Mode Aléatoire Multi-Chapitres</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Chaque validation met à jour la note A–F du dossier d'origine.</p>
+                </div>
+              </div>
+              <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">${ICONS.close}</button>
+            </div>
+
+            <!-- 1. Nombre de cartes -->
+            <div class="mt-5">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Nombre de cartes</label>
+              <div class="grid grid-cols-4 gap-2">
+                ${[10, 20, 30, 60].map(n => `
+                  <button onclick="updateRandomConfig('count', ${n})" class="py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition ${cfg.count === n ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                    ${n === 60 ? 'Toutes (60)' : `${n} cartes`}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 2. Stratégie de tirage -->
+            <div class="mt-5">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Mode de sélection</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button onclick="updateRandomConfig('strategy', 'balanced')" class="p-3.5 rounded-2xl border-2 text-left transition ${cfg.strategy === 'balanced' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                  <div class="font-bold text-sm text-slate-900 dark:text-white">Mix équilibré (recommandé)</div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Tire de façon stratifiée un nombre équivalent de cartes dans chaque chapitre sélectionné.</p>
+                </button>
+                <button onclick="updateRandomConfig('strategy', 'weak')" class="p-3.5 rounded-2xl border-2 text-left transition ${cfg.strategy === 'weak' ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'}">
+                  <div class="font-bold text-sm text-slate-900 dark:text-white">Priorité aux lacunes (F / E / D)</div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Cible en priorité tes cartes les moins maîtrisées tout en équilibrant les dossiers.</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- 3. Option Masquer chapitre -->
+            <div class="mt-5">
+              <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer">
+                <div>
+                  <div class="text-sm font-bold text-slate-900 dark:text-white">Masquer le nom du chapitre sur le recto</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">Mode examen réaliste : le chapitre est révélé uniquement au verso.</div>
+                </div>
+                <input type="checkbox" ${cfg.hideFolderOnFront ? 'checked' : ''} onchange="updateRandomConfig('hideFolderOnFront', this.checked)" class="w-5 h-5 rounded accent-indigo-600 cursor-pointer" />
+              </label>
+            </div>
+
+            <!-- 4. Chapitres inclus -->
+            <div class="mt-5">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Chapitres inclus (${cfg.selectedFolderIds.length}/10)</label>
+                <div class="flex gap-2 text-xs font-bold">
+                  <button onclick="toggleAllRandomFolders(true)" class="text-indigo-600 dark:text-indigo-400 hover:underline">Tout cocher</button>
+                  <span class="opacity-30">|</span>
+                  <button onclick="toggleAllRandomFolders(false)" class="text-slate-500 hover:underline">Tout décocher</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                ${FOLDERS.map(f => {
+                  const checked = cfg.selectedFolderIds.includes(f.id);
+                  const fs = getFolderStats(f.id);
+                  return `
+                    <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${checked ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/30' : 'border-slate-200 dark:border-slate-800 opacity-70'}">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleRandomFolder('${f.id}')" class="w-4 h-4 rounded accent-indigo-600 shrink-0" />
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate"><strong>${f.num}</strong> — ${f.title}</span>
+                      </div>
+                      <span class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-extrabold shrink-0 ${GRADE_META[fs.grade].badge}">${fs.grade}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Bouton Lancer -->
+            <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div class="text-xs text-slate-500 dark:text-slate-400">
+                Session prête : <strong class="text-slate-900 dark:text-white">${effectiveCount} carte${effectiveCount > 1 ? 's' : ''}</strong>
+              </div>
+              <button onclick="startRandomSession()" ${effectiveCount === 0 ? 'disabled' : ''} class="px-6 py-3 rounded-xl font-bold text-sm text-white shadow-md transition ${effectiveCount === 0 ? 'bg-slate-400 cursor-not-allowed' : 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-indigo-500/25 active:scale-[0.98]'}">
+                Lancer le Mode Aléatoire →
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (state.activeModal === 'backup') {
+        content = `
+          <div class="p-6 sm:p-7 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Sauvegarde, Import & Réinitialisation</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Ta progression est automatiquement enregistrée localement sur cet appareil.</p>
+              </div>
+              <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">${ICONS.close}</button>
+            </div>
+
+            <!-- Export -->
+            <div class="mt-5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">Exporter ma progression (JSON)</h4>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="exportProgressJSON()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition">
+                  Télécharger le fichier .json
+                </button>
+                <button onclick="copyProgressJSON()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold transition">
+                  Copier le JSON
+                </button>
+              </div>
+            </div>
+
+            <!-- Import -->
+            <div class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">Importer une sauvegarde (JSON)</h4>
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="sr-only">Choisir un fichier JSON</span>
+                  <input type="file" accept=".json,application/json" onchange="handleFileImport(event)" class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950 dark:file:text-indigo-300 hover:file:bg-indigo-100 cursor-pointer" />
+                </label>
+                <div>
+                  <textarea id="import-json-textarea" rows="3" placeholder="Ou colle ici le contenu JSON exporté..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                  <button onclick="importProgressFromText(document.getElementById('import-json-textarea').value)" class="mt-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    Importer le texte collé
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Zone dangereuse : Réinitialisation sans confirm() natif -->
+            <div class="mt-6 pt-5 border-t border-rose-200 dark:border-rose-900/60">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-2">Zone de réinitialisation</h4>
+              ${!state.confirmResetStep ? `
+                <button onclick="state.confirmResetStep = true; renderModals();" class="px-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-sm font-bold transition">
+                  Réinitialiser toute la progression (F / 0)
+                </button>
+              ` : `
+                <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 space-y-3">
+                  <p class="text-xs sm:text-sm font-semibold text-rose-800 dark:text-rose-200">
+                    Es-tu sûr ? Toutes les 60 cartes repasseront à 0/5 (niveau F). Pense à exporter ta sauvegarde JSON avant si besoin.
+                  </p>
+                  <div class="flex flex-wrap gap-2">
+                    <button onclick="executeFullReset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold transition">
+                      Oui, tout remettre à zéro
+                    </button>
+                    <button onclick="state.confirmResetStep = false; renderModals();" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold transition">
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      root.innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div onclick="event.stopPropagation()" class="w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            ${content}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateRandomConfig(key, value) {
+      state.randomConfig[key] = value;
+      renderModals();
+    }
+
+    function toggleRandomFolder(folderId) {
+      const list = state.randomConfig.selectedFolderIds;
+      const idx = list.indexOf(folderId);
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.push(folderId);
+      }
+      renderModals();
+    }
+
+    function toggleAllRandomFolders(selectAll) {
+      state.randomConfig.selectedFolderIds = selectAll ? FOLDERS.map(f => f.id) : [];
+      renderModals();
+    }
+
+    /**
+     * =========================================================================
+     * 11. RENDU PRINCIPAL & RACCOURCIS CLAVIER
+     * =========================================================================
+     */
+    function render() {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      let bodyHtml = '';
+      if (state.view === 'dashboard') bodyHtml = renderDashboard();
+      else if (state.view === 'folder') bodyHtml = renderFolderView();
+      else if (state.view === 'study') bodyHtml = renderStudyView();
+      else if (state.view === 'summary') bodyHtml = renderSummaryView();
+
+      app.innerHTML = `
+        ${renderHeader()}
+        ${bodyHtml}
+        <footer class="mt-auto py-5 text-center text-xs text-slate-400 dark:text-slate-600 border-t border-slate-200/60 dark:border-slate-800/60">
+          Manipulation des Génomes — Master 1 Biologie Santé • 10 Dossiers • 60 Flashcards • Progression sauvegardée localement
+        </footer>
+      `;
+
+      renderModals();
+    }
+
+    // Gestion globale des raccourcis clavier
+    document.addEventListener('keydown', (e) => {
+      // Ignore si saisie dans un champ texte
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === 'Escape') {
+        if (state.activeModal) {
+          closeModal();
+        } else if (state.view === 'study') {
+          if (state.session && state.session.folderId) openFolder(state.session.folderId);
+          else goHome();
+        }
+        return;
+      }
+
+      if (state.activeModal || state.view !== 'study' || !state.session) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        flipCurrentCard();
+      } else if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        toggleHint();
+      } else if (state.session.isFlipped) {
+        if (e.key === '1') {
+          e.preventDefault();
+          evaluateCurrentCard('again');
+        } else if (e.key === '2') {
+          e.preventDefault();
+          evaluateCurrentCard('hesitant');
+        } else if (e.key === '3') {
+          e.preventDefault();
+          evaluateCurrentCard('valid');
+        }
+      }
+    });
+
+    // Initialisation au chargement
+    applyTheme();
+    render();
+  </script>
+</body>
+</html>
